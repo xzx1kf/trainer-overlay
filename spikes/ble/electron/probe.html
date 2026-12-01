@@ -1,0 +1,125 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Neo 2 Web Bluetooth probe</title>
+  </head>
+  <body style="font-family: monospace">
+    <h3>Neo 2 Web Bluetooth probe (spike #2)</h3>
+    <pre id="log"></pre>
+    <script>
+      const logEl = document.getElementById('log');
+      const log = (m) => {
+        console.log(m);
+        logEl.textContent += m + '\n';
+      };
+      const hex = (dv) =>
+        Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join(' ');
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const u16 = (n) => [n & 0xff, (n >> 8) & 0xff];
+
+      // Web Bluetooth only exposes services listed here, so list everything we might care about.
+      const OPTIONAL_SERVICES = [
+        0x1826, // Fitness Machine (FTMS)
+        0x1818, // Cycling Power
+        0x1816, // Cycling Speed and Cadence
+        0x180d, // Heart Rate
+        0x180a, // Device Information
+        0x180f, // Battery
+        '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e', // Tacx FE-C over BLE
+      ];
+      const FTMS = {
+        service: 0x1826,
+        controlPoint: 0x2ad9,
+        indoorBikeData: 0x2ad2,
+      };
+
+      async function runProbe({ listenS, ergWatts }) {
+        const result = { userAgent: navigator.userAgent, services: [], notifications: [], erg: null };
+        const t0 = performance.now();
+        const t = () => Math.round(performance.now() - t0) / 1000;
+
+        log('requestDevice...');
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: OPTIONAL_SERVICES,
+        });
+        result.device = { name: device.name, id: device.id };
+        log(`device: ${device.name}`);
+        const server = await device.gatt.connect();
+        log('GATT connected');
+
+        const services = await server.getPrimaryServices();
+        for (const s of services) {
+          const svc = { uuid: s.uuid, characteristics: [] };
+          let chars = [];
+          try {
+            chars = await s.getCharacteristics();
+          } catch (e) {
+            svc.error = String(e);
+          }
+          for (const c of chars) {
+            const p = c.properties;
+            const props = Object.keys(Object.getPrototypeOf(p))
+              .filter((k) => typeof p[k] === 'boolean' && p[k]);
+            const entry = { uuid: c.uuid, properties: props };
+            if (p.read) {
+              try {
+                entry.valueHex = hex(await c.readValue());
+              } catch (e) {
+                entry.readError = String(e);
+              }
+            }
+            if (p.notify || p.indicate) {
+              try {
+                c.addEventListener('characteristicvaluechanged', (ev) =>
+                  result.notifications.push({ t: t(), uuid: c.uuid, hex: hex(ev.target.value) }),
+                );
+                await c.startNotifications();
+                entry.subscribed = true;
+              } catch (e) {
+                entry.subscribeError = String(e);
+              }
+            }
+            svc.characteristics.push(entry);
+            log(`  ${s.uuid} / ${c.uuid} [${props.join(',')}] ${entry.valueHex ?? ''}`);
+          }
+          result.services.push(svc);
+        }
+
+        log(`listening ${listenS}s - pedal now`);
+        await sleep(listenS * 1000);
+
+        if (ergWatts) {
+          result.erg = { targetWatts: ergWatts, writes: [] };
+          try {
+            const cp = await (await server.getPrimaryService(FTMS.service)).getCharacteristic(
+              FTMS.controlPoint,
+            );
+            const write = async (label, bytes) => {
+              const at = t();
+              await cp.writeValueWithResponse(new Uint8Array(bytes));
+              result.erg.writes.push({ t: at, label, hex: bytes.map((b) => b.toString(16).padStart(2, '0')).join(' ') });
+              log(`  CP write ${label}`);
+              await sleep(500);
+            };
+            await write('request control', [0x00]);
+            await write(`set target power ${ergWatts} W`, [0x05, ...u16(ergWatts)]);
+            log(`holding ${ergWatts} W for 20 s - keep pedalling`);
+            await sleep(20000);
+            await write('reset (release control)', [0x01]);
+          } catch (e) {
+            result.erg.error = String(e);
+            log(`ERG error: ${e}`);
+          }
+        }
+
+        server.disconnect();
+        log(`done; ${result.notifications.length} notifications`);
+        return result;
+      }
+    </script>
+  </body>
+</html>

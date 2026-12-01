@@ -93,23 +93,35 @@
         await sleep(listenS * 1000);
 
         if (ergWatts) {
-          result.erg = { targetWatts: ergWatts, writes: [] };
+          // Neo 2 fw 2.7.0 has no FTMS, so use Tacx FE-C over BLE: ANT messages
+          // [A4, len 09, 4F acknowledged, channel 05, 8-byte page, XOR checksum] written to FEC3.
+          result.erg = { protocol: 'fe-c', targetWatts: ergWatts, writes: [] };
           try {
-            const cp = await (await server.getPrimaryService(FTMS.service)).getCharacteristic(
-              FTMS.controlPoint,
-            );
-            const write = async (label, bytes) => {
+            const fec = await server.getPrimaryService('6e40fec1-b5a3-f393-e0a9-e50e24dcca9e');
+            const fec3 = await fec.getCharacteristic('6e40fec3-b5a3-f393-e0a9-e50e24dcca9e');
+            const antMsg = (page) => {
+              const msg = [0xa4, 0x09, 0x4f, 0x05, ...page];
+              return [...msg, msg.reduce((x, b) => x ^ b, 0)];
+            };
+            const write = async (label, page) => {
+              const bytes = antMsg(page);
               const at = t();
-              await cp.writeValueWithResponse(new Uint8Array(bytes));
+              await fec3.writeValueWithResponse(new Uint8Array(bytes));
               result.erg.writes.push({ t: at, label, hex: bytes.map((b) => b.toString(16).padStart(2, '0')).join(' ') });
-              log(`  CP write ${label}`);
+              log(`  FE-C write ${label}`);
               await sleep(500);
             };
-            await write('request control', [0x00]);
-            await write(`set target power ${ergWatts} W`, [0x05, ...u16(ergWatts)]);
+            const quarterW = Math.round(ergWatts * 4);
+            // Page 49 (0x31) Target Power, 0.25 W units.
+            await write(`page 49 target power ${ergWatts} W`, [0x31, 0xff, 0xff, 0xff, 0xff, 0xff, ...u16(quarterW)]);
             log(`holding ${ergWatts} W for 20 s - keep pedalling`);
-            await sleep(20000);
-            await write('reset (release control)', [0x01]);
+            for (let i = 0; i < 4; i++) {
+              await sleep(5000);
+              await write(`page 49 refresh ${ergWatts} W`, [0x31, 0xff, 0xff, 0xff, 0xff, 0xff, ...u16(quarterW)]);
+            }
+            // Page 48 (0x30) Basic Resistance 0% = release ERG.
+            await write('page 48 basic resistance 0%', [0x30, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00]);
+            await sleep(3000);
           } catch (e) {
             result.erg.error = String(e);
             log(`ERG error: ${e}`);

@@ -13,6 +13,19 @@ const namePattern = new RegExp(arg('name', 'tacx|neo'), 'i');
 const listenS = Number(arg('listen', '20'));
 const ergWatts = arg('erg') ? Number(arg('erg')) : null;
 
+// Electron's stdout often isn't attached to the terminal on Windows; mirror the log to a file.
+const outDir = path.join(__dirname, '..', 'out');
+fs.mkdirSync(outDir, { recursive: true });
+const logFile = path.join(outDir, 'electron-probe.log');
+fs.writeFileSync(logFile, '');
+const origLog = console.log;
+console.log = (...a) => {
+  origLog(...a);
+  fs.appendFileSync(logFile, a.join(' ') + '\n');
+};
+process.on('uncaughtException', (e) => console.log(`[main] uncaught: ${e.stack}`));
+console.log(`[main] electron ${process.versions.electron}, chrome ${process.versions.chrome}`);
+
 app.whenReady().then(async () => {
   const win = new BrowserWindow({
     width: 700,
@@ -48,8 +61,6 @@ app.whenReady().then(async () => {
   } catch (err) {
     result = { error: String(err) };
   }
-  const outDir = path.join(__dirname, '..', 'out');
-  fs.mkdirSync(outDir, { recursive: true });
   const out = path.join(outDir, `webbluetooth-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
   fs.writeFileSync(out, JSON.stringify(result, null, 2));
   console.log(`[main] wrote ${out}`);

@@ -1,12 +1,20 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { FecTrainer, SimulatedTrainer, type Trainer } from '../../core';
 import { DevicePicker } from './ble/DevicePicker';
+import { RidePanel } from './RidePanel';
+import { sampleWorkout } from './sampleWorkout';
 import { WebBluetoothFecTransport } from './ble/WebBluetoothFecTransport';
 import { useTrainer } from './useTrainer';
 
 const DEFAULT_SIM_CADENCE = 90;
 
-export function TrainerPanel({ useSimulatedTrainer }: { useSimulatedTrainer: boolean }) {
+export function TrainerPanel({
+  useSimulatedTrainer,
+  ftp,
+}: {
+  useSimulatedTrainer: boolean;
+  ftp: number;
+}) {
   // A fresh trainer each time the toggle changes; useTrainer disconnects the old one.
   const trainer = useMemo<Trainer>(
     () =>
@@ -114,6 +122,15 @@ export function TrainerPanel({ useSimulatedTrainer }: { useSimulatedTrainer: boo
         </>
       )}
       {error && <p className="error">{error}</p>}
+
+      <h3>Ride</h3>
+      {/* Stays mounted through a dropout so the ride carries on. */}
+      <RidePanel
+        trainer={trainer}
+        workout={sampleWorkout}
+        ftp={ftp}
+        connected={state === 'connected'}
+      />
     </section>
   );
 }

@@ -6,3 +6,4 @@ export {
   type Trainer,
   type TrainerData,
 } from './trainer';
+export { FecTrainer, type FecTrainerOptions, type FecTransport } from './fec-trainer';

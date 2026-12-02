@@ -1,31 +1,49 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { SimulatedTrainer } from '../../core';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { FecTrainer, SimulatedTrainer, type Trainer } from '../../core';
+import { DevicePicker } from './ble/DevicePicker';
+import { WebBluetoothFecTransport } from './ble/WebBluetoothFecTransport';
 import { useTrainer } from './useTrainer';
 
 const DEFAULT_SIM_CADENCE = 90;
 
 export function TrainerPanel({ useSimulatedTrainer }: { useSimulatedTrainer: boolean }) {
-  // A fresh simulator each time the toggle is switched on.
-  const trainer = useMemo(
-    () => (useSimulatedTrainer ? new SimulatedTrainer({ cadenceRpm: DEFAULT_SIM_CADENCE }) : null),
+  // A fresh trainer each time the toggle changes; useTrainer disconnects the old one.
+  const trainer = useMemo<Trainer>(
+    () =>
+      useSimulatedTrainer
+        ? new SimulatedTrainer({ cadenceRpm: DEFAULT_SIM_CADENCE })
+        : new FecTrainer(new WebBluetoothFecTransport()),
     [useSimulatedTrainer],
   );
   const { state, latest } = useTrainer(trainer);
   const [target, setTarget] = useState('200');
   const [error, setError] = useState<string | null>(null);
+  // True while the first connect is choosing a device (not during a reconnect).
+  const [picking, setPicking] = useState(false);
+
+  // Take the trainer out of ERG and disconnect before the window closes.
+  useEffect(() => window.api.lifecycle.onBeforeClose(() => trainer.disconnect()), [trainer]);
 
   async function run(action: () => Promise<void>) {
     setError(null);
     try {
       await action();
     } catch (e) {
+      // Web Bluetooth reports a cancelled picker as NotFoundError: not an error to show.
+      if (e instanceof DOMException && e.name === 'NotFoundError') return;
       setError(e instanceof Error ? e.message : String(e));
     }
   }
 
   function submitTarget(event: FormEvent) {
     event.preventDefault();
-    void run(() => trainer!.setTargetPower(Number(target)));
+    void run(() => trainer.setTargetPower(Number(target)));
+  }
+
+  function connect() {
+    const real = trainer instanceof FecTrainer;
+    setPicking(real);
+    void run(() => trainer.connect()).finally(() => setPicking(false));
   }
 
   return (
@@ -42,60 +60,60 @@ export function TrainerPanel({ useSimulatedTrainer }: { useSimulatedTrainer: boo
         Use simulated trainer <span className="muted">(dev)</span>
       </label>
 
-      {!trainer ? (
-        <p className="muted">Connecting to the Neo 2 comes with #9. Use the simulator for now.</p>
-      ) : (
+      <p>
+        {trainer.name}: <strong>{state}</strong>{' '}
+        {state === 'disconnected' ? (
+          <button onClick={connect}>
+            {trainer instanceof FecTrainer ? 'Connect trainer' : 'Connect'}
+          </button>
+        ) : (
+          // While picking, the picker's Cancel is the way out.
+          !picking && (
+            <button onClick={() => void run(() => trainer.disconnect())}>Disconnect</button>
+          )
+        )}
+      </p>
+      {picking && <DevicePicker />}
+
+      {state === 'connected' && (
         <>
-          <p>
-            {trainer.name}: <strong>{state}</strong>{' '}
-            {state === 'disconnected' ? (
-              <button onClick={() => void run(() => trainer.connect())}>Connect</button>
-            ) : (
-              <button onClick={() => void run(() => trainer.disconnect())}>Disconnect</button>
-            )}
-          </p>
+          <dl className="metrics">
+            <div>
+              <dt>Power</dt>
+              <dd>{latest ? `${latest.powerW} W` : '–'}</dd>
+            </div>
+            <div>
+              <dt>Cadence</dt>
+              <dd>{latest?.cadenceRpm !== undefined ? `${latest.cadenceRpm} rpm` : '–'}</dd>
+            </div>
+            <div>
+              <dt>Heart rate</dt>
+              <dd>{latest?.heartRateBpm !== undefined ? `${latest.heartRateBpm} bpm` : '–'}</dd>
+            </div>
+          </dl>
 
-          {state === 'connected' && (
-            <>
-              <dl className="metrics">
-                <div>
-                  <dt>Power</dt>
-                  <dd>{latest ? `${latest.powerW} W` : '–'}</dd>
-                </div>
-                <div>
-                  <dt>Cadence</dt>
-                  <dd>{latest?.cadenceRpm !== undefined ? `${latest.cadenceRpm} rpm` : '–'}</dd>
-                </div>
-                <div>
-                  <dt>Heart rate</dt>
-                  <dd>{latest?.heartRateBpm !== undefined ? `${latest.heartRateBpm} bpm` : '–'}</dd>
-                </div>
-              </dl>
+          <form className="row" onSubmit={submitTarget}>
+            <label htmlFor="target">ERG target</label>
+            <input
+              id="target"
+              type="number"
+              required
+              min={0}
+              step={1}
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+            />
+            <span className="unit">W</span>
+            <button type="submit">Set</button>
+            <button type="button" onClick={() => void run(() => trainer.setTargetPower(null))}>
+              Release ERG
+            </button>
+          </form>
 
-              <form className="row" onSubmit={submitTarget}>
-                <label htmlFor="target">ERG target</label>
-                <input
-                  id="target"
-                  type="number"
-                  required
-                  min={0}
-                  step={1}
-                  value={target}
-                  onChange={(e) => setTarget(e.target.value)}
-                />
-                <span className="unit">W</span>
-                <button type="submit">Set</button>
-                <button type="button" onClick={() => void run(() => trainer.setTargetPower(null))}>
-                  Release ERG
-                </button>
-              </form>
-
-              {trainer instanceof SimulatedTrainer && <SimulatorControls trainer={trainer} />}
-            </>
-          )}
-          {error && <p className="error">{error}</p>}
+          {trainer instanceof SimulatedTrainer && <SimulatorControls trainer={trainer} />}
         </>
       )}
+      {error && <p className="error">{error}</p>}
     </section>
   );
 }

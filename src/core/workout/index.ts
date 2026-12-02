@@ -11,3 +11,4 @@ export type {
   Workout,
 } from './types';
 export { stepAt, targetAt, totalDuration, toWatts, type StepPosition } from './timeline';
+export { parseZwo, ZwoParseError, type ZwoErrorCode, type ZwoParseResult } from './zwo';

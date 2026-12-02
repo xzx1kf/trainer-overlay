@@ -1,0 +1,25 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written: every supported step type, with a BOM, comments,
+     textevents, cadence and entity-escaped text. -->
+<workout_file>
+  <author>trainer-overlay tests</author>
+  <name>All step types &amp; friends</name>
+  <description><![CDATA[Covers <every> supported element.]]></description>
+  <sportType>bike</sportType>
+  <tags>
+    <tag name="test"/>
+  </tags>
+  <workout>
+    <Warmup Duration="600" PowerLow="0.40" PowerHigh="0.70" Cadence="85">
+      <textevent timeoffset="0" message="Easy start"/>
+      <textevent timeoffset="300" message="Building"/>
+    </Warmup>
+    <SteadyState Duration="300" Power="0.88" Cadence="90"/>
+    <IntervalsT Repeat="3" OnDuration="60" OffDuration="30" OnPower="1.20" OffPower="0.50" Cadence="100" CadenceResting="85"/>
+    <Ramp Duration="120" PowerLow="0.60" PowerHigh="1.00"/>
+    <FreeRide Duration="240" FlatRoad="1"/>
+    <!-- a comment between steps -->
+    <SteadyState Duration="180" PowerLow="0.75" PowerHigh="0.75"/>
+    <Cooldown Duration="300" PowerLow="0.65" PowerHigh="0.35"/>
+  </workout>
+</workout_file>

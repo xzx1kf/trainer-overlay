@@ -16,7 +16,7 @@ npm ci            # install dependencies
 npm run dev       # start the app with hot reload
 ```
 
-The first launch downloads the Electron binary (~100 MB) into `node_modules/electron`, so it takes a moment.
+The first `npm run dev` after an install downloads the Electron binary (~100 MB) into `node_modules/electron`, so it takes a moment.
 
 Other commands:
 

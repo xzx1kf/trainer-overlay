@@ -13,9 +13,9 @@ export default tseslint.config(
       '@typescript-eslint/consistent-type-imports': 'error',
     },
   },
-  // Main, preload, tests and config files run in Node / Electron main.
+  // Main, preload, tests, scripts and config files run in Node / Electron main.
   {
-    files: ['src/main/**', 'src/preload/**', 'tests/**', '*.config.{js,ts}'],
+    files: ['src/main/**', 'src/preload/**', 'tests/**', 'scripts/**', '*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
   },
   // Renderer runs in the browser sandbox: no Node globals.

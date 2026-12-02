@@ -83,3 +83,4 @@ Rules:
 
 - Windows; the user runs PowerShell and Git Bash. If `gh`/`node` aren't on PATH in a fresh shell, they live in `C:\Program Files\GitHub CLI` and `C:\Program Files\nodejs`.
 - GitHub repo: `xzx1kf/trainer-overlay` (private).
+- Run Vitest via `npm test` / `npm run test:watch`, not bare `npx vitest`: `scripts/vitest.mjs` upper-cases the drive letter, because from a `c:\...` cwd (VS Code terminals) Vitest loads twice and every suite fails with "failed to find the current suite".

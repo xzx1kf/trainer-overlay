@@ -6,6 +6,22 @@ const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/zwo/${name}`, import.meta.url), 'utf8');
 
 describe('.zwo fixtures', () => {
+  it('intervals-icu-norwegian-sub-t-6x5m: real intervals.icu export', () => {
+    const { workout, warnings } = parseZwo(fixture('intervals-icu-norwegian-sub-t-6x5m.zwo'));
+    expect(warnings).toEqual([]);
+    expect(workout.name).toBe('Norwegian Sub-T 6x5m');
+    expect(workout.description).toMatch(/^Norwegian Sub-Threshold training/);
+    // 15 min warm-up + 6 x (5 min on + 90 s off) + 15 min cool-down
+    expect(workout.steps).toHaveLength(1 + 12 + 1);
+    expect(totalDuration(workout)).toBe(900 + 6 * 390 + 900);
+    expect(workout.steps[0]?.target).toEqual({ kind: 'powerRamp', from: 0.5, to: 0.75 });
+    expect(workout.steps.slice(1, 3)).toEqual([
+      { durationSec: 300, target: { kind: 'power', ftpFraction: 0.9 }, label: 'Interval 1/6' },
+      { durationSec: 90, target: { kind: 'power', ftpFraction: 0.5 }, label: 'Recovery 1/6' },
+    ]);
+    expect(workout.steps.at(-1)?.target).toEqual({ kind: 'powerRamp', from: 0.7, to: 0.45 });
+  });
+
   it('norwegian-sub-t-10x3m: IntervalsRepeat file from the rider', () => {
     const { workout, warnings } = parseZwo(fixture('norwegian-sub-t-10x3m.zwo'));
     expect(warnings).toEqual([]);

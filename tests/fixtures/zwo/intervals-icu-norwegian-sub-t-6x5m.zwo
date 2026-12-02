@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workout_file>
+    <author>intervals.icu user</author>
+    <name>Norwegian Sub-T 6x5m</name>
+    <description>Norwegian Sub-Threshold training. Target ~254W (89% FTP). Keep heart rate sub-threshold and cadence 90-95 rpm.</description>
+    <sportType>bike</sportType>
+    <tags/>
+    <workout>
+        <Warmup PowerHigh="0.75" PowerLow="0.5" Duration="900"/>
+        <IntervalsT OnPower="0.9" OffPower="0.5" show_avg="1" Repeat="6" OffDuration="90" OnDuration="300">
+            <textevent message="6x"/>
+        </IntervalsT>
+        <Cooldown PowerHigh="0.45" PowerLow="0.7" Duration="900"/>
+    </workout>
+</workout_file>

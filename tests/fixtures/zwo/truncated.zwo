@@ -1,0 +1,5 @@
+<workout_file>
+  <name>Truncated download</name>
+  <workout>
+    <SteadyState Duration="60" Power="0.6"/>
+    <Cooldown Duration="300" PowerLow="0.6"

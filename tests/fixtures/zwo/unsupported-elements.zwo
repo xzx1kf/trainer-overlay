@@ -1,0 +1,11 @@
+<workout_file>
+  <name>Unsupported elements</name>
+  <sportType>run</sportType>
+  <workout>
+    <SteadyState Duration="60" Power="0.6"/>
+    <MaxEffort Duration="20"/>
+    <textevent timeoffset="0" message="Top-level text event"/>
+    <SolidState Duration="30" Power="0.9"/>
+    <SteadyState Duration="60" Power="0.6"/>
+  </workout>
+</workout_file>

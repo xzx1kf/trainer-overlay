@@ -15,16 +15,16 @@ Windows desktop app (Electron) for indoor cycling: connect a Tacx Neo 2 over Blu
 
 ## Stack
 
-| Concern  | Choice                                                                                                                                        |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shell    | Electron, Windows 10/11 x64 target                                                                                                            |
-| Language | TypeScript (strict), ESM                                                                                                                      |
-| Build    | electron-vite (main / preload / renderer) — to be added                                                                                       |
-| UI       | React in the renderer — to be added                                                                                                           |
-| BLE      | Web Bluetooth in the renderer via Electron's `select-bluetooth-device`; native `noble` only if the spike (#1) shows Web Bluetooth can't do it |
-| Tests    | Vitest                                                                                                                                        |
-| Lint     | ESLint (flat config, typescript-eslint) + Prettier                                                                                            |
-| CI       | GitHub Actions, `.github/workflows/ci.yml`                                                                                                    |
+| Concern  | Choice                                                                                                                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Shell    | Electron, Windows 10/11 x64 target                                                                                                                                                                           |
+| Language | TypeScript (strict), ESM                                                                                                                                                                                     |
+| Build    | electron-vite (main / preload / renderer) — to be added                                                                                                                                                      |
+| UI       | React in the renderer — to be added                                                                                                                                                                          |
+| BLE      | Web Bluetooth in the renderer via Electron's `select-bluetooth-device` (verified in spike #2). Trainer control via **Tacx FE-C over BLE**: the Neo 2 (fw 2.7.0) has no FTMS. See `docs/ble/neo2-services.md` |
+| Tests    | Vitest                                                                                                                                                                                                       |
+| Lint     | ESLint (flat config, typescript-eslint) + Prettier                                                                                                                                                           |
+| CI       | GitHub Actions, `.github/workflows/ci.yml`                                                                                                                                                                   |
 
 ## Commands
 
@@ -44,7 +44,7 @@ npm run test:watch
 src/
   core/      Pure TypeScript domain logic. No Electron, DOM or Node I/O imports.
              workout model, .zwo parser, workout clock/player, ERG target resolution,
-             FTMS / FE-C byte encoders & decoders. Everything here is unit tested.
+             FE-C (and later FTMS) byte encoders & decoders. Everything here is unit tested.
   main/      Electron main process: windows (overlay, settings), IPC, persistence.
   preload/   contextBridge API only; no business logic.
   renderer/  React UI: overlay (graph, metrics) and settings. BLE connection lives here.
@@ -54,7 +54,7 @@ docs/        Notes and spike findings (e.g. docs/ble/neo2-services.md).
 
 Rules:
 
-- Protocol code (FTMS, FE-C over BLE) is pure functions in `src/core` operating on `DataView`/`Uint8Array`, so it is testable without hardware. Transport (Web Bluetooth) is a thin adapter.
+- Protocol code (FE-C over BLE now, FTMS possibly later for other trainers) is pure functions in `src/core` operating on `DataView`/`Uint8Array`, so it is testable without hardware. Transport (Web Bluetooth) is a thin adapter.
 - The trainer is behind a `Trainer` interface (connect, setTargetPower, data stream) so FTMS, FE-C and a simulated trainer are interchangeable. A **simulated trainer** must exist for development without the bike.
 - Electron security defaults: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, explicit IPC channels.
 
@@ -71,7 +71,8 @@ Rules:
 ## Testing
 
 - New logic in `src/core` ships with Vitest tests in the same PR (`*.test.ts` beside the file).
-- BLE parsing tests use captured byte sequences from the real Neo 2 where possible (store in `tests/fixtures/`).
+- BLE parsing tests use captured byte sequences from the real Neo 2 where possible (`tests/fixtures/ble/`).
+- Never write to the Neo 2's Nordic DFU service (`0xFE59`) or the unknown vendor services; only FE-C, Cycling Power, CSC and Device Information.
 - Hardware-dependent behaviour is verified manually; describe the manual check in the PR.
 
 ## Environment notes

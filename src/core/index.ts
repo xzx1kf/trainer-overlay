@@ -6,3 +6,4 @@ export * from './workout';
 export * from './settings';
 export * from './trainer';
 export * from './protocols/fec';
+export * from './player';

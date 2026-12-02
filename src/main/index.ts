@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { IpcChannel, type AppInfo } from '../preload/api';
+import { SettingsStore } from './settings-store';
 
 function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -36,7 +37,7 @@ function createMainWindow(): BrowserWindow {
   return win;
 }
 
-function registerIpc(): void {
+function registerIpc(settings: SettingsStore): void {
   ipcMain.handle(IpcChannel.getAppInfo, (): AppInfo => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -44,10 +45,25 @@ function registerIpc(): void {
     chrome: process.versions.chrome,
     node: process.versions.node,
   }));
+
+  ipcMain.handle(IpcChannel.getSettings, () => settings.get());
+
+  // The patch comes from a renderer, so it is untrusted: SettingsStore validates it.
+  ipcMain.handle(IpcChannel.updateSettings, async (_event, patch: unknown) => {
+    const result = await settings.update(patch);
+    if (result.ok) {
+      for (const win of BrowserWindow.getAllWindows()) {
+        win.webContents.send(IpcChannel.settingsChanged, result.settings);
+      }
+    }
+    return result;
+  });
 }
 
-void app.whenReady().then(() => {
-  registerIpc();
+void app.whenReady().then(async () => {
+  const settings = new SettingsStore(join(app.getPath('userData'), 'settings.json'));
+  await settings.load();
+  registerIpc(settings);
   createMainWindow();
 
   app.on('activate', () => {

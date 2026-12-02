@@ -3,3 +3,4 @@
  * No Electron, DOM or Node I/O imports belong in this folder.
  */
 export * from './workout';
+export * from './settings';

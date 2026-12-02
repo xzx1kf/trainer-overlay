@@ -14,3 +14,43 @@ body {
   color: #888;
   font-size: 0.85rem;
 }
+
+.error {
+  color: #f87171;
+  font-size: 0.85rem;
+}
+
+.ftp-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ftp-form p {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+}
+
+.ftp-form input {
+  width: 5rem;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.ftp-form input[aria-invalid='true'] {
+  outline: 2px solid #f87171;
+}
+
+.steps {
+  border-collapse: collapse;
+}
+
+.steps td {
+  padding: 0.15rem 1rem 0.15rem 0;
+}
+
+.steps .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

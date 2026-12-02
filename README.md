@@ -26,6 +26,10 @@ npm run preview   # run the production build
 npm run check     # lint, format check, typecheck and tests (what CI runs)
 ```
 
+## Settings
+
+Settings (currently just FTP) are saved to `%APPDATA%\trainer-overlay\settings.json`. Delete the file to reset to defaults.
+
 ## Layout
 
 | Folder          | What lives there                                                    |

@@ -2,8 +2,7 @@
  * Parser for Zwift `.zwo` workout files (as exported by intervals.icu and
  * others) into the format-agnostic {@link Workout} model.
  */
-import { XMLParser } from 'fast-xml-parser';
-import { SyntaxValidator } from 'fast-xml-validator';
+import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import type { Step, Target, Workout } from './types';
 
 export type ZwoErrorCode =
@@ -227,32 +226,22 @@ const parser = new XMLParser({
   trimValues: true,
 });
 
-function validateXml(text: string): void {
-  try {
-    SyntaxValidator.validate(text, { multipleRoots: false });
-  } catch (error) {
-    if (isValidationError(error)) {
-      throw new ZwoParseError(
-        'invalid-xml',
-        `Invalid XML at line ${error.line}, column ${error.col}: ${error.message}`,
-        { line: error.line, col: error.col },
-      );
-    }
-    throw error;
-  }
-}
-
 /**
- * fast-xml-validator's types declare a `ValidationError` class, but the
- * package doesn't export it at runtime, so `instanceof` can't be used.
+ * Check well-formedness with fast-xml-parser's built-in validator. It is
+ * marked deprecated in favour of the separate fast-xml-validator package, but
+ * that package needs Node's `Buffer` and breaks the renderer (#23).
  */
-function isValidationError(error: unknown): error is Error & { line: number; col: number } {
-  return (
-    error instanceof Error &&
-    error.name === 'ValidationError' &&
-    typeof (error as { line?: unknown }).line === 'number' &&
-    typeof (error as { col?: unknown }).col === 'number'
-  );
+function validateXml(text: string): void {
+  const result = XMLValidator.validate(text);
+  if (result !== true) {
+    const { line, msg } = result.err;
+    // Some errors (e.g. empty input) come without a column.
+    const col = (result.err.col as number | undefined) ?? 1;
+    throw new ZwoParseError('invalid-xml', `Invalid XML at line ${line}, column ${col}: ${msg}`, {
+      line,
+      col,
+    });
+  }
 }
 
 interface XmlElement {

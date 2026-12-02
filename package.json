@@ -42,6 +42,8 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "fast-xml-parser": "^5.12.1",
+    "fast-xml-validator": "^1.4.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

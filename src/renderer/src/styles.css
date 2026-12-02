@@ -1,0 +1,16 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, 'Segoe UI', sans-serif;
+  background: #111;
+  color: #eee;
+}
+
+body {
+  margin: 0;
+  padding: 2rem;
+}
+
+.muted {
+  color: #888;
+  font-size: 0.85rem;
+}

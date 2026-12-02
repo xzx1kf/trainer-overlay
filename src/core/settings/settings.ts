@@ -1,0 +1,83 @@
+/**
+ * App settings: schema, defaults and validation. Pure, so the main process
+ * (which stores them) and the renderer (which edits them) share one set of rules.
+ */
+
+/** Bump when the stored shape changes, and teach {@link parseStoredSettings} to migrate. */
+export const SETTINGS_VERSION = 1;
+
+export interface Settings {
+  version: typeof SETTINGS_VERSION;
+  /** Functional threshold power in whole watts. */
+  ftp: number;
+  // Later: lthr (bpm) and maxHr (bpm) for heart-rate targets.
+}
+
+/** The settings a user can change. */
+export type SettingsPatch = Partial<Omit<Settings, 'version'>>;
+
+export const FTP_MIN = 50;
+export const FTP_MAX = 600;
+
+export const DEFAULT_SETTINGS: Settings = { version: SETTINGS_VERSION, ftp: 200 };
+
+export type Validation<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export function validateFtp(value: unknown): Validation<number> {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return { ok: false, error: 'FTP must be a number' };
+  }
+  if (!Number.isInteger(value)) {
+    return { ok: false, error: 'FTP must be a whole number of watts' };
+  }
+  if (value < FTP_MIN || value > FTP_MAX) {
+    return { ok: false, error: `FTP must be between ${FTP_MIN} and ${FTP_MAX} W` };
+  }
+  return { ok: true, value };
+}
+
+export type SettingsUpdate =
+  | { ok: true; settings: Settings }
+  /** Messages keyed by setting name (`patch` when the patch itself is malformed). */
+  | { ok: false; errors: Record<string, string> };
+
+/**
+ * Apply a patch from an untrusted source (IPC, a form). Every field present
+ * must be valid; unknown fields are rejected so typos don't pass silently.
+ * Nothing is applied unless the whole patch is valid.
+ */
+export function applySettingsPatch(current: Settings, patch: unknown): SettingsUpdate {
+  if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) {
+    return { ok: false, errors: { patch: 'Settings update must be an object' } };
+  }
+  const errors: Record<string, string> = {};
+  const next: Settings = { ...current };
+
+  for (const [key, value] of Object.entries(patch)) {
+    switch (key) {
+      case 'ftp': {
+        const result = validateFtp(value);
+        if (result.ok) next.ftp = result.value;
+        else errors[key] = result.error;
+        break;
+      }
+      default:
+        errors[key] = `Unknown setting "${key}"`;
+    }
+  }
+
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, settings: next };
+}
+
+/**
+ * Turn whatever was read from disk into valid settings. Missing or invalid
+ * fields fall back to their defaults, so a damaged file never stops the app.
+ */
+export function parseStoredSettings(raw: unknown): Settings {
+  const stored = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+  const ftp = validateFtp(stored['ftp']);
+  return {
+    version: SETTINGS_VERSION,
+    ftp: ftp.ok ? ftp.value : DEFAULT_SETTINGS.ftp,
+  };
+}

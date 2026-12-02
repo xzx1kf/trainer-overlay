@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { IpcChannel, type AppInfo } from '../preload/api';
+import { attachBluetoothPicker, registerBluetoothIpc } from './bluetooth-picker';
+import { guardWindowClose } from './close-guard';
 import { SettingsStore } from './settings-store';
 
 function createMainWindow(): BrowserWindow {
@@ -18,6 +20,8 @@ function createMainWindow(): BrowserWindow {
   });
 
   win.once('ready-to-show', () => win.show());
+  attachBluetoothPicker(win);
+  guardWindowClose(win);
 
   // Never open new Electron windows from content; send http(s) links to the browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -64,6 +68,7 @@ void app.whenReady().then(async () => {
   const settings = new SettingsStore(join(app.getPath('userData'), 'settings.json'));
   await settings.load();
   registerIpc(settings);
+  registerBluetoothIpc();
   createMainWindow();
 
   app.on('activate', () => {

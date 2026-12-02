@@ -1,3 +1,4 @@
+export { FEC_RECEIVE_UUID, FEC_SEND_UUID, FEC_SERVICE_UUID } from './ble';
 export {
   encodeBasicResistance,
   encodeTargetPower,

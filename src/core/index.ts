@@ -4,3 +4,4 @@
  */
 export * from './workout';
 export * from './settings';
+export * from './trainer';

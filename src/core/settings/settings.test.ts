@@ -39,12 +39,12 @@ describe('DEFAULT_SETTINGS', () => {
 });
 
 describe('applySettingsPatch', () => {
-  const current: Settings = { version: 1, ftp: 250 };
+  const current: Settings = { version: 1, ftp: 250, useSimulatedTrainer: false };
 
   it('applies a valid FTP', () => {
     expect(applySettingsPatch(current, { ftp: 280 })).toEqual({
       ok: true,
-      settings: { version: 1, ftp: 280 },
+      settings: { version: 1, ftp: 280, useSimulatedTrainer: false },
     });
   });
 
@@ -71,6 +71,20 @@ describe('applySettingsPatch', () => {
     });
   });
 
+  it('toggles useSimulatedTrainer', () => {
+    expect(applySettingsPatch(current, { useSimulatedTrainer: true })).toEqual({
+      ok: true,
+      settings: { ...current, useSimulatedTrainer: true },
+    });
+  });
+
+  it('rejects a non-boolean useSimulatedTrainer', () => {
+    expect(applySettingsPatch(current, { useSimulatedTrainer: 'true' })).toEqual({
+      ok: false,
+      errors: { useSimulatedTrainer: 'useSimulatedTrainer must be true or false' },
+    });
+  });
+
   it.each([null, 'ftp=250', 250, [250]])('rejects a non-object patch (%s)', (patch) => {
     expect(applySettingsPatch(current, patch)).toEqual({
       ok: false,
@@ -81,13 +95,29 @@ describe('applySettingsPatch', () => {
 
 describe('parseStoredSettings', () => {
   it('keeps valid stored values', () => {
-    expect(parseStoredSettings({ version: 1, ftp: 285 })).toEqual({ version: 1, ftp: 285 });
+    const stored = { version: 1, ftp: 285, useSimulatedTrainer: true };
+    expect(parseStoredSettings(stored)).toEqual(stored);
+  });
+
+  it('fills in useSimulatedTrainer for files saved before it existed', () => {
+    expect(parseStoredSettings({ version: 1, ftp: 285 })).toEqual({
+      version: 1,
+      ftp: 285,
+      useSimulatedTrainer: false,
+    });
+  });
+
+  it('defaults a non-boolean useSimulatedTrainer', () => {
+    expect(parseStoredSettings({ ftp: 285, useSimulatedTrainer: 'yes' }).useSimulatedTrainer).toBe(
+      false,
+    );
   });
 
   it('drops unknown stored fields', () => {
     expect(parseStoredSettings({ version: 1, ftp: 285, theme: 'dark' })).toEqual({
       version: 1,
       ftp: 285,
+      useSimulatedTrainer: false,
     });
   });
 
@@ -103,6 +133,10 @@ describe('parseStoredSettings', () => {
   });
 
   it('stamps the current version on older files', () => {
-    expect(parseStoredSettings({ ftp: 230 })).toEqual({ version: SETTINGS_VERSION, ftp: 230 });
+    expect(parseStoredSettings({ ftp: 230 })).toEqual({
+      version: SETTINGS_VERSION,
+      ftp: 230,
+      useSimulatedTrainer: false,
+    });
   });
 });

@@ -54,3 +54,34 @@ body {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.row input {
+  width: 5rem;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.metrics {
+  display: flex;
+  gap: 2rem;
+  margin: 0.5rem 0;
+}
+
+.metrics dt {
+  color: #888;
+  font-size: 0.8rem;
+}
+
+.metrics dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}

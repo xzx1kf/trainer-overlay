@@ -3,13 +3,18 @@
  * (which stores them) and the renderer (which edits them) share one set of rules.
  */
 
-/** Bump when the stored shape changes, and teach {@link parseStoredSettings} to migrate. */
+/**
+ * Bump when the stored shape changes incompatibly, and teach
+ * {@link parseStoredSettings} to migrate. New fields with a default don't need a bump.
+ */
 export const SETTINGS_VERSION = 1;
 
 export interface Settings {
   version: typeof SETTINGS_VERSION;
   /** Functional threshold power in whole watts. */
   ftp: number;
+  /** Use the simulated trainer instead of real hardware (development). */
+  useSimulatedTrainer: boolean;
   // Later: lthr (bpm) and maxHr (bpm) for heart-rate targets.
 }
 
@@ -19,7 +24,11 @@ export type SettingsPatch = Partial<Omit<Settings, 'version'>>;
 export const FTP_MIN = 50;
 export const FTP_MAX = 600;
 
-export const DEFAULT_SETTINGS: Settings = { version: SETTINGS_VERSION, ftp: 200 };
+export const DEFAULT_SETTINGS: Settings = {
+  version: SETTINGS_VERSION,
+  ftp: 200,
+  useSimulatedTrainer: false,
+};
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -61,6 +70,10 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
         else errors[key] = result.error;
         break;
       }
+      case 'useSimulatedTrainer':
+        if (typeof value === 'boolean') next.useSimulatedTrainer = value;
+        else errors[key] = 'useSimulatedTrainer must be true or false';
+        break;
       default:
         errors[key] = `Unknown setting "${key}"`;
     }
@@ -79,5 +92,9 @@ export function parseStoredSettings(raw: unknown): Settings {
   return {
     version: SETTINGS_VERSION,
     ftp: ftp.ok ? ftp.value : DEFAULT_SETTINGS.ftp,
+    useSimulatedTrainer:
+      typeof stored['useSimulatedTrainer'] === 'boolean'
+        ? stored['useSimulatedTrainer']
+        : DEFAULT_SETTINGS.useSimulatedTrainer,
   };
 }

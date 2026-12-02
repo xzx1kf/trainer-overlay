@@ -19,8 +19,8 @@ Windows desktop app (Electron) for indoor cycling: connect a Tacx Neo 2 over Blu
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Shell    | Electron, Windows 10/11 x64 target                                                                                                                                                                           |
 | Language | TypeScript (strict), ESM                                                                                                                                                                                     |
-| Build    | electron-vite (main / preload / renderer) — to be added                                                                                                                                                      |
-| UI       | React in the renderer — to be added                                                                                                                                                                          |
+| Build    | electron-vite (main / preload / renderer); config in `electron.vite.config.ts`                                                                                                                               |
+| UI       | React in the renderer                                                                                                                                                                                        |
 | BLE      | Web Bluetooth in the renderer via Electron's `select-bluetooth-device` (verified in spike #2). Trainer control via **Tacx FE-C over BLE**: the Neo 2 (fw 2.7.0) has no FTMS. See `docs/ble/neo2-services.md` |
 | Tests    | Vitest                                                                                                                                                                                                       |
 | Lint     | ESLint (flat config, typescript-eslint) + Prettier                                                                                                                                                           |
@@ -36,6 +36,8 @@ npm run format        # write Prettier formatting
 npm run typecheck
 npm test              # vitest run
 npm run test:watch
+npm run dev           # run the app with hot reload
+npm run build         # production build into out/
 ```
 
 ## Architecture (target layout)
@@ -57,6 +59,8 @@ Rules:
 - Protocol code (FE-C over BLE now, FTMS possibly later for other trainers) is pure functions in `src/core` operating on `DataView`/`Uint8Array`, so it is testable without hardware. Transport (Web Bluetooth) is a thin adapter.
 - The trainer is behind a `Trainer` interface (connect, setTargetPower, data stream) so FTMS, FE-C and a simulated trainer are interchangeable. A **simulated trainer** must exist for development without the bike.
 - Electron security defaults: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, explicit IPC channels.
+- The preload/renderer contract lives in `src/preload/api.ts` (channel names + `TrainerOverlayApi`); the renderer reaches main only via `window.api`. The sandboxed preload is built as CommonJS (`out/preload/index.cjs`).
+- Typecheck is split: `tsconfig.node.json` (main, preload, core, tests; Node types, no DOM) and `tsconfig.web.json` (renderer, core; DOM, no Node). `src/core` must compile under both, and ESLint blocks Electron/Node/React imports there.
 
 ## Domain conventions
 

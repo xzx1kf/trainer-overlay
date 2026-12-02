@@ -1,0 +1,5 @@
+/**
+ * Pure domain logic: workout model, parsers, clock, protocol encoders/decoders.
+ * No Electron, DOM or Node I/O imports belong in this folder.
+ */
+export {};

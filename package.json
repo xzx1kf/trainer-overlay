@@ -9,8 +9,10 @@
     "node": ">=24"
   },
   "scripts": {
+    "predev": "node scripts/ensure-electron.mjs",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "prepreview": "node scripts/ensure-electron.mjs",
     "preview": "electron-vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -43,7 +45,6 @@
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",
-    "fast-xml-validator": "^1.4.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

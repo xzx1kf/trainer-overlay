@@ -131,13 +131,17 @@ html.overlay-view #root {
 }
 
 .metrics-panel .power-cell {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  min-width: 3.2ch;
 }
 
 .metrics-panel .power-cell .value {
+  /* Fixed width for up to 4 digits, so going 99 → 100 W doesn't push the
+     metrics beside it. Digits are tabular (equal width), set on .body. */
+  width: 4ch;
+  text-align: right;
   font-size: clamp(26px, 11vw, 52px);
   font-weight: 700;
   line-height: 1;

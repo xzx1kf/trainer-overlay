@@ -24,6 +24,8 @@ html.overlay-view #root {
   overflow: hidden;
 }
 
+/* --- drag handle -------------------------------------------------------- */
+
 .overlay .handle {
   /* Dragging the handle moves the window. */
   -webkit-app-region: drag;
@@ -43,6 +45,9 @@ html.overlay-view #root {
   flex: 1;
   text-align: right;
   color: #777;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .overlay .handle .close {
@@ -59,15 +64,22 @@ html.overlay-view #root {
   color: #fff;
 }
 
+/* --- body: graph above metrics ------------------------------------------ */
+
 .overlay .body,
 .overlay .waiting {
   flex: 1;
   min-height: 0;
-  padding: 0.25rem 0.6rem;
   display: flex;
   flex-direction: column;
   justify-content: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.4rem;
   font-variant-numeric: tabular-nums;
+}
+
+.overlay .body.with-graph {
+  justify-content: flex-start;
 }
 
 .overlay .waiting {
@@ -76,37 +88,31 @@ html.overlay-view #root {
   font-size: 12px;
 }
 
-.overlay .big {
-  /* Scale with the window height. */
-  font-size: clamp(22px, 30vh, 80px);
-  font-weight: 600;
-  line-height: 1;
+.overlay .graph-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 24px;
 }
 
-.overlay .big small {
-  font-size: 0.45em;
-  font-weight: 400;
-  color: #aaa;
+.overlay .graph {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-.overlay .big .target {
-  font-size: 0.5em;
-  font-weight: 400;
-  color: #9ca3af;
-}
-
-.overlay .line {
-  display: flex;
-  gap: 1rem;
-  font-size: clamp(11px, 11vh, 22px);
-  color: #d4d4d4;
+.overlay .step-label {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  max-width: calc(100% - 8px);
+  font-size: 11px;
+  color: #e5e5e5;
+  text-shadow:
+    0 0 3px #000,
+    0 0 2px #000;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.overlay .line .step {
-  color: #9ca3af;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -115,31 +121,70 @@ html.overlay-view #root {
   color: #fbbf24;
 }
 
-.overlay .body.with-graph {
-  justify-content: flex-start;
-  gap: 0.2rem;
-  padding: 0.3rem 0.4rem 0.25rem;
-}
+/* --- metrics panel ------------------------------------------------------ */
 
-.overlay .graph {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  display: block;
-}
-
-.overlay .readout {
+.metrics-panel {
   flex: none;
-  align-items: baseline;
-  font-size: clamp(11px, 12vh, 20px);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
 }
 
-.overlay .readout .power {
-  font-weight: 600;
-  color: #fff;
+.metrics-panel .power-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 3.2ch;
 }
 
-.overlay .readout .power small {
-  font-weight: 400;
+.metrics-panel .power-cell .value {
+  font-size: clamp(26px, 11vw, 52px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.metrics-panel .power-cell .label {
+  font-size: 10px;
   color: #9ca3af;
+}
+
+.metrics-panel .metric-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.1rem 0.5rem;
+  margin: 0;
+}
+
+/* Wide overlay: one row, so the graph gets the height. */
+@media (min-width: 560px) {
+  .metrics-panel .metric-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.metrics-panel .metric {
+  min-width: 0;
+}
+
+.metrics-panel dt {
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #9ca3af;
+  line-height: 1.1;
+}
+
+.metrics-panel dd {
+  margin: 0;
+  font-size: clamp(13px, 5vw, 22px);
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metrics-panel .metric.off dd {
+  color: #fbbf24;
 }

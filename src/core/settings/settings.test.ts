@@ -134,6 +134,24 @@ describe('overlay settings', () => {
   });
 });
 
+describe('powerAverageSec', () => {
+  it('switches between instant and 3 s', () => {
+    const result = applySettingsPatch(DEFAULT_SETTINGS, { powerAverageSec: 0 });
+    expect(result).toEqual({ ok: true, settings: { ...DEFAULT_SETTINGS, powerAverageSec: 0 } });
+  });
+
+  it.each([5, '3', null])('rejects %s', (powerAverageSec) => {
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { powerAverageSec })).toEqual({
+      ok: false,
+      errors: { powerAverageSec: 'powerAverageSec must be one of 0, 3' },
+    });
+  });
+
+  it('defaults a bad stored value to 3 s', () => {
+    expect(parseStoredSettings({ ftp: 250, powerAverageSec: 10 }).powerAverageSec).toBe(3);
+  });
+});
+
 describe('parseStoredSettings', () => {
   it('keeps valid stored values', () => {
     const stored = {
@@ -142,6 +160,7 @@ describe('parseStoredSettings', () => {
       useSimulatedTrainer: true,
       overlayOpacity: 0.6,
       overlayBounds: { x: -1500, y: 40, width: 400, height: 150 },
+      powerAverageSec: 0,
     };
     expect(parseStoredSettings(stored)).toEqual(stored);
   });
@@ -153,6 +172,7 @@ describe('parseStoredSettings', () => {
       useSimulatedTrainer: false,
       overlayOpacity: 0.85,
       overlayBounds: null,
+      powerAverageSec: 3,
     });
   });
 
@@ -169,6 +189,7 @@ describe('parseStoredSettings', () => {
       useSimulatedTrainer: false,
       overlayOpacity: 0.85,
       overlayBounds: null,
+      powerAverageSec: 3,
     });
   });
 
@@ -190,6 +211,7 @@ describe('parseStoredSettings', () => {
       useSimulatedTrainer: false,
       overlayOpacity: 0.85,
       overlayBounds: null,
+      powerAverageSec: 3,
     });
   });
 });

@@ -21,6 +21,7 @@ export function buildOverlayFrame(
   return {
     trainer: { name: trainer.name, state },
     data: latest && {
+      timestamp: latest.timestamp,
       powerW: latest.powerW,
       ...(latest.cadenceRpm !== undefined ? { cadenceRpm: latest.cadenceRpm } : {}),
       ...(latest.heartRateBpm !== undefined ? { heartRateBpm: latest.heartRateBpm } : {}),

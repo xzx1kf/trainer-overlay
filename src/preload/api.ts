@@ -91,7 +91,13 @@ export interface OverlayStatus {
 export interface OverlayFrame {
   trainer: { name: string; state: ConnectionState };
   /** Latest sample, or `null` when there is none (not connected). */
-  data: { powerW: number; cadenceRpm?: number; heartRateBpm?: number } | null;
+  data: {
+    /** Sample time (ms, monotonic): lets the overlay average without double counting. */
+    timestamp: number;
+    powerW: number;
+    cadenceRpm?: number;
+    heartRateBpm?: number;
+  } | null;
   /** The workout being ridden, or `null` when no ride is active. */
   ride: {
     /** Changes when a new ride starts. */

@@ -1,12 +1,5 @@
 import type { ErgMode, InstantTarget } from '../../core';
 
-/** m:ss, rounding up so a lap shows 0:00 only when it is over. */
-export function clock(sec: number): string {
-  const whole = Math.max(0, Math.ceil(sec));
-  const m = Math.floor(whole / 60);
-  return `${m}:${String(whole % 60).padStart(2, '0')}`;
-}
-
 export function describeTarget(target: InstantTarget | null): string {
   if (!target) return '–';
   switch (target.kind) {

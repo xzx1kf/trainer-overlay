@@ -31,6 +31,8 @@ export class OverlayWindow {
   private clickThrough = false;
   private shortcut: string | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Latest live data, replayed to the overlay when its page (re)loads. */
+  private lastFrame: OverlayFrame | null = null;
 
   constructor(private readonly options: OverlayWindowOptions) {}
 
@@ -77,6 +79,7 @@ export class OverlayWindow {
   }
 
   forward(frame: OverlayFrame): void {
+    this.lastFrame = frame;
     this.win?.webContents.send(IpcChannel.overlayFrame, frame);
   }
 
@@ -126,7 +129,11 @@ export class OverlayWindow {
       this.win = null;
       this.visible = false;
     });
-    win.webContents.on('did-finish-load', () => this.applyClickThrough());
+    win.webContents.on('did-finish-load', () => {
+      this.applyClickThrough();
+      // The main window only publishes on change: catch a new page up.
+      if (this.lastFrame) win.webContents.send(IpcChannel.overlayFrame, this.lastFrame);
+    });
 
     this.win = win;
     this.options.load(win);

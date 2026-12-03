@@ -12,12 +12,15 @@ import {
 const TICK_MS = 250;
 
 interface Ride {
+  /** Distinguishes one ride from the next (e.g. to clear the power trace). */
+  id: number;
   trainer: Trainer;
   player: WorkoutPlayer;
   erg: ErgController;
 }
 
 export interface RideView {
+  id: number;
   snapshot: PlayerSnapshot;
   mode: ErgMode;
   /** Last command the trainer rejected, if any. */
@@ -35,6 +38,8 @@ export interface RideControls {
   /** End the ride and release ERG. */
   stop(): void;
 }
+
+let nextRideId = 1;
 
 interface Tracked extends RideView {
   ride: Ride;
@@ -56,6 +61,7 @@ export function useRide(trainer: Trainer, workout: Workout, ftp: number): RideCo
     const refresh = (change: Partial<RideView> = {}) =>
       setTracked((t) => ({
         ride: current,
+        id: current.id,
         snapshot: player.snapshot(),
         mode: erg.mode,
         error: t?.ride === current ? t.error : null,
@@ -89,6 +95,7 @@ export function useRide(trainer: Trainer, workout: Workout, ftp: number): RideCo
     action(current.player);
     setTracked({
       ride: current,
+      id: current.id,
       snapshot: current.player.snapshot(),
       mode: current.erg.mode,
       error: view?.error ?? null,
@@ -100,10 +107,16 @@ export function useRide(trainer: Trainer, workout: Workout, ftp: number): RideCo
     start() {
       const player = new WorkoutPlayer(workout);
       const erg = new ErgController({ player, trainer, ftp });
-      const next = { trainer, player, erg };
+      const next = { id: nextRideId++, trainer, player, erg };
       setRide(next);
       player.start();
-      setTracked({ ride: next, snapshot: player.snapshot(), mode: erg.mode, error: null });
+      setTracked({
+        ride: next,
+        id: next.id,
+        snapshot: player.snapshot(),
+        mode: erg.mode,
+        error: null,
+      });
     },
     pause: control((p) => p.pause()),
     resume: control((p) => p.resume()),

@@ -34,8 +34,10 @@ export function TrainerPanel({
 
   // Keep the overlay window up to date.
   useEffect(() => {
-    window.api.overlay.publish(buildOverlayFrame(trainer, state, latest, sampleWorkout, ride.view));
-  }, [trainer, state, latest, ride.view]);
+    window.api.overlay.publish(
+      buildOverlayFrame(trainer, state, latest, sampleWorkout, ftp, ride.view),
+    );
+  }, [trainer, state, latest, ftp, ride.view]);
 
   // Take the trainer out of ERG and disconnect before the window closes.
   useEffect(() => window.api.lifecycle.onBeforeClose(() => trainer.disconnect()), [trainer]);

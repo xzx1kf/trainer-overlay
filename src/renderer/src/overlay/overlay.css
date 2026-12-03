@@ -114,3 +114,32 @@ html.overlay-view #root {
 .overlay .erg-off {
   color: #fbbf24;
 }
+
+.overlay .body.with-graph {
+  justify-content: flex-start;
+  gap: 0.2rem;
+  padding: 0.3rem 0.4rem 0.25rem;
+}
+
+.overlay .graph {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: block;
+}
+
+.overlay .readout {
+  flex: none;
+  align-items: baseline;
+  font-size: clamp(11px, 12vh, 20px);
+}
+
+.overlay .readout .power {
+  font-weight: 600;
+  color: #fff;
+}
+
+.overlay .readout .power small {
+  font-weight: 400;
+  color: #9ca3af;
+}

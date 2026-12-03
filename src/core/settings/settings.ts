@@ -46,6 +46,8 @@ export interface Settings {
   restingHr: number;
   /** Maximum heart rate in whole bpm: the top of the graph's HR scale. */
   maxHr: number;
+  /** Upload each saved ride to intervals.icu (when an API key is set). */
+  intervalsAutoUpload: boolean;
   // Later: lthr (bpm) for heart-rate targets.
 }
 
@@ -80,6 +82,7 @@ export const DEFAULT_SETTINGS: Settings = {
   powerAverageSec: 3,
   restingHr: 50,
   maxHr: 180,
+  intervalsAutoUpload: true,
 };
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -146,6 +149,10 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
       case 'powerAverageSec':
         if (isPowerAverage(value)) next.powerAverageSec = value;
         else errors[key] = `powerAverageSec must be one of ${POWER_AVERAGE_OPTIONS.join(', ')}`;
+        break;
+      case 'intervalsAutoUpload':
+        if (typeof value === 'boolean') next.intervalsAutoUpload = value;
+        else errors[key] = 'intervalsAutoUpload must be true or false';
         break;
       case 'restingHr': {
         const result = validateHeartRate(value, 'Resting heart rate');
@@ -285,5 +292,9 @@ export function parseStoredSettings(raw: unknown): Settings {
       ? stored['powerAverageSec']
       : DEFAULT_SETTINGS.powerAverageSec,
     ...hrPair,
+    intervalsAutoUpload:
+      typeof stored['intervalsAutoUpload'] === 'boolean'
+        ? stored['intervalsAutoUpload']
+        : DEFAULT_SETTINGS.intervalsAutoUpload,
   };
 }

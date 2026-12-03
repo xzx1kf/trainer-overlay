@@ -258,8 +258,23 @@ describe('heart rate range', () => {
     expect(parseStoredSettings({ restingHr: 190, maxHr: 175 })).toMatchObject({
       restingHr: 50,
       maxHr: 180,
+      intervalsAutoUpload: true,
     });
     expect(parseStoredSettings({ restingHr: 60 })).toMatchObject({ restingHr: 50, maxHr: 180 });
+  });
+});
+
+describe('intervalsAutoUpload', () => {
+  it('switches on and off, and rejects non-booleans', () => {
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { intervalsAutoUpload: false })).toEqual({
+      ok: true,
+      settings: { ...DEFAULT_SETTINGS, intervalsAutoUpload: false },
+    });
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { intervalsAutoUpload: 'no' }).ok).toBe(false);
+  });
+
+  it('defaults to on for files saved before it existed', () => {
+    expect(parseStoredSettings({ ftp: 250 }).intervalsAutoUpload).toBe(true);
   });
 });
 
@@ -284,6 +299,7 @@ describe('parseStoredSettings', () => {
       powerAverageSec: 0,
       restingHr: 48,
       maxHr: 172,
+      intervalsAutoUpload: false,
     };
     expect(parseStoredSettings(stored)).toEqual(stored);
   });
@@ -297,6 +313,7 @@ describe('parseStoredSettings', () => {
       powerAverageSec: 3,
       restingHr: 50,
       maxHr: 180,
+      intervalsAutoUpload: true,
     });
   });
 
@@ -315,6 +332,7 @@ describe('parseStoredSettings', () => {
       powerAverageSec: 3,
       restingHr: 50,
       maxHr: 180,
+      intervalsAutoUpload: true,
     });
   });
 
@@ -338,6 +356,7 @@ describe('parseStoredSettings', () => {
       powerAverageSec: 3,
       restingHr: 50,
       maxHr: 180,
+      intervalsAutoUpload: true,
     });
   });
 });

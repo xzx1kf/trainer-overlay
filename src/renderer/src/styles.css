@@ -164,3 +164,14 @@ button.link {
 .overlay-controls .overlay-name {
   min-width: 4.5rem;
 }
+
+.intervals .key-input {
+  width: 22rem;
+  font: inherit;
+}
+
+.intervals .hint,
+.intervals .error {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AppInfo } from '../../preload/api';
 import { FtpForm } from './FtpForm';
 import { HeartRatePanel } from './HeartRatePanel';
+import { IntervalsPanel } from './IntervalsPanel';
 import { OverlayControls } from './OverlayControls';
 import { TrainerPanel } from './TrainerPanel';
 import { useHeartRate } from './useHeartRate';
@@ -35,6 +36,7 @@ export function App() {
             workout={loaded?.workout ?? null}
             heartRate={heartRate.latest}
           />
+          <IntervalsPanel autoUpload={settings.intervalsAutoUpload} />
           <HeartRatePanel
             heartRate={heartRate}
             restingHr={settings.restingHr}

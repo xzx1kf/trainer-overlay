@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, safeStorage, shell } from 'electron';
 import {
   IpcChannel,
   isRideCommand,
@@ -15,6 +15,7 @@ import { isOverlayPanel } from '../core';
 import { attachBluetoothPicker, registerBluetoothIpc } from './bluetooth-picker';
 import { guardWindowClose } from './close-guard';
 import { Overlays } from './overlay-window';
+import { IntervalsService } from './intervals/service';
 import { RideFiles } from './ride-files';
 import { SettingsStore } from './settings-store';
 
@@ -62,6 +63,11 @@ function createMainWindow(): BrowserWindow {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // This window runs the ride (player tick, ERG ramps, recording) and is
+      // usually hidden behind a fullscreen video. Chromium would slow its timers
+      // to as little as once a minute while hidden, freezing the ride's
+      // recording (found in #38: a 40 s ride saved with 7 s of data).
+      backgroundThrottling: false,
     },
   });
 
@@ -87,7 +93,12 @@ function broadcast(channel: string, value: unknown): void {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send(channel, value);
 }
 
-function registerIpc(settings: SettingsStore, overlay: Overlays, rides: RideFiles): void {
+function registerIpc(
+  settings: SettingsStore,
+  overlay: Overlays,
+  rides: RideFiles,
+  intervals: IntervalsService,
+): void {
   ipcMain.handle(IpcChannel.getAppInfo, (): AppInfo => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -138,9 +149,12 @@ function registerIpc(settings: SettingsStore, overlay: Overlays, rides: RideFile
   });
 
   // Ride files: main validates the bytes and picks the name and folder.
-  ipcMain.handle(IpcChannel.saveRide, (_event, bytes: unknown, info: unknown) =>
-    rides.save(bytes, info),
-  );
+  ipcMain.handle(IpcChannel.saveRide, async (_event, bytes: unknown, info: unknown) => {
+    const saved = await rides.save(bytes, info);
+    // Upload in the background; the renderer follows progress via rideUpload.
+    void intervals.rideSaved(saved);
+    return saved;
+  });
   ipcMain.handle(IpcChannel.exportRide, (_event, path: unknown) => rides.exportFile(path));
   ipcMain.handle(IpcChannel.showRideInFolder, (_event, path: unknown) => rides.showInFolder(path));
 
@@ -178,7 +192,22 @@ void app.whenReady().then(async () => {
     },
     showItemInFolder: (path) => shell.showItemInFolder(path),
   });
-  registerIpc(settings, overlay, rides);
+  const intervals = new IntervalsService({
+    keyFile: join(app.getPath('userData'), 'intervals-key.json'),
+    queueFile: join(app.getPath('userData'), 'intervals-uploads.json'),
+    crypto: {
+      isAvailable: () => safeStorage.isEncryptionAvailable(),
+      encrypt: (plain) => safeStorage.encryptString(plain),
+      decrypt: (cipher) => safeStorage.decryptString(Buffer.from(cipher)),
+    },
+    // A generic client name: nothing about the rider.
+    userAgent: `trainer-overlay/${app.getVersion()}`,
+    autoUpload: () => settings.get().intervalsAutoUpload,
+    broadcast,
+  });
+  await intervals.start();
+  app.on('will-quit', () => intervals.dispose());
+  registerIpc(settings, overlay, rides, intervals);
   registerBluetoothIpc();
 
   overlay.setShortcut(

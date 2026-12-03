@@ -55,6 +55,20 @@ export const IpcChannel = {
   exportRide: 'rides:export',
   /** Renderer -> main: show a saved ride in Explorer. */
   showRideInFolder: 'rides:show-in-folder',
+  /** Renderer -> main: is an intervals.icu key set, and whose is it? (Never the key.) */
+  getIntervalsAccount: 'intervals:get-account',
+  /** Renderer -> main: test a new API key and store it encrypted if it works. */
+  setIntervalsKey: 'intervals:set-key',
+  /** Renderer -> main: forget the API key. */
+  removeIntervalsKey: 'intervals:remove-key',
+  /** Main -> renderer: the account changed (key set or removed). */
+  intervalsAccount: 'intervals:account',
+  /** Renderer -> main: upload status of a saved ride. */
+  getRideUpload: 'intervals:get-upload',
+  /** Main -> renderer: a ride's upload status changed. */
+  rideUpload: 'intervals:upload',
+  /** Renderer -> main: try a failed upload again. */
+  retryRideUpload: 'intervals:retry-upload',
 } as const;
 
 /** Largest ride file we accept: a 10-hour ride at 1 Hz is well under 2 MB. */
@@ -204,6 +218,47 @@ export interface RidesApi {
   showInFolder(path: string): Promise<void>;
 }
 
+export interface IntervalsAccount {
+  /** An API key is stored. */
+  connected: boolean;
+  athleteId?: string;
+  athleteName?: string;
+  /** False if this computer can't store the key securely (then it can't be saved). */
+  secureStorage: boolean;
+}
+
+export type SetIntervalsKeyResult =
+  { ok: true; account: IntervalsAccount } | { ok: false; error: string };
+
+/** What happened to a saved ride on its way to intervals.icu. */
+export interface RideUploadStatus {
+  /** The saved ride file this is about. */
+  path: string;
+  state: 'pending' | 'uploading' | 'uploaded' | 'failed';
+  /** Link to the activity on intervals.icu, once uploaded. */
+  activityUrl?: string;
+  /** intervals.icu already had this exact file. */
+  duplicate?: boolean;
+  error?: string;
+  /** The app will try again by itself. */
+  willRetry?: boolean;
+}
+
+/** Longest API key accepted (intervals.icu keys are short; this just bounds input). */
+export const MAX_INTERVALS_KEY_LENGTH = 200;
+
+export interface IntervalsApi {
+  getAccount(): Promise<IntervalsAccount>;
+  /** Test the key against intervals.icu; stored (encrypted, in main) only if it works. */
+  setKey(apiKey: string): Promise<SetIntervalsKeyResult>;
+  removeKey(): Promise<void>;
+  onAccount(listener: (account: IntervalsAccount) => void): () => void;
+  /** Upload status of a ride saved this session, or `null` if it isn't being uploaded. */
+  getUpload(path: string): Promise<RideUploadStatus | null>;
+  onUpload(listener: (status: RideUploadStatus) => void): () => void;
+  retryUpload(path: string): Promise<void>;
+}
+
 export interface TrainerOverlayApi {
   getAppInfo(): Promise<AppInfo>;
   settings: SettingsApi;
@@ -213,4 +268,5 @@ export interface TrainerOverlayApi {
   workout: WorkoutApi;
   ride: RideApi;
   rides: RidesApi;
+  intervals: IntervalsApi;
 }

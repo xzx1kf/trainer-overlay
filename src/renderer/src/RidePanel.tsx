@@ -2,6 +2,7 @@ import { formatDuration, type Workout } from '../../core';
 import type { RideCommand } from '../../preload/api';
 import { stepLabel } from './overlayFrame';
 import { describeErg, describeTarget } from './rideFormat';
+import { RideUploadStatus } from './RideUploadStatus';
 import type { RideControls, RideSaveStatus } from './useRide';
 
 /** Where the last ride's .fit file went, with ways to get at it. */
@@ -17,13 +18,16 @@ function RideFileStatus({ ride }: { ride: RideControls }) {
       return <p className="error">Could not save the ride: {save.error}</p>;
     case 'saved':
       return (
-        <div className="row ride-file">
-          <span className="muted">
-            Saved <strong>{save.file.fileName}</strong>
-          </span>
-          <button onClick={ride.exportLast}>Export .fit…</button>
-          <button onClick={ride.showLastInFolder}>Show in folder</button>
-        </div>
+        <>
+          <div className="row ride-file">
+            <span className="muted">
+              Saved <strong>{save.file.fileName}</strong>
+            </span>
+            <button onClick={ride.exportLast}>Export .fit…</button>
+            <button onClick={ride.showLastInFolder}>Show in folder</button>
+          </div>
+          <RideUploadStatus path={save.file.path} />
+        </>
       );
   }
 }

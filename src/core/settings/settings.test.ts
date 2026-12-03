@@ -152,6 +152,56 @@ describe('powerAverageSec', () => {
   });
 });
 
+describe('heart rate range', () => {
+  it('applies resting and max HR, separately or together', () => {
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { maxHr: 170 })).toEqual({
+      ok: true,
+      settings: { ...DEFAULT_SETTINGS, maxHr: 170 },
+    });
+    // Moving both past each other in one patch is fine: checked on the result.
+    const high = { ...DEFAULT_SETTINGS, restingHr: 60, maxHr: 100 };
+    expect(applySettingsPatch(high, { restingHr: 110, maxHr: 200 })).toEqual({
+      ok: true,
+      settings: { ...high, restingHr: 110, maxHr: 200 },
+    });
+  });
+
+  it.each([
+    [{ restingHr: 29 }, 'restingHr', 'Resting heart rate must be between 30 and 230 bpm'],
+    [{ maxHr: 231 }, 'maxHr', 'Max heart rate must be between 30 and 230 bpm'],
+    [{ maxHr: 170.5 }, 'maxHr', 'Max heart rate must be a whole number of bpm'],
+    [{ restingHr: '50' }, 'restingHr', 'Resting heart rate must be a number'],
+  ])('rejects %j', (patch, field, message) => {
+    expect(applySettingsPatch(DEFAULT_SETTINGS, patch)).toEqual({
+      ok: false,
+      errors: { [field]: message },
+    });
+  });
+
+  it('rejects resting at or above max, blaming the field that was changed', () => {
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { restingHr: 180 })).toEqual({
+      ok: false,
+      errors: { restingHr: 'Resting heart rate must be below max heart rate' },
+    });
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { maxHr: 40 })).toEqual({
+      ok: false,
+      errors: { maxHr: 'Resting heart rate must be below max heart rate' },
+    });
+  });
+
+  it('falls back to the default pair when the stored pair is invalid', () => {
+    expect(parseStoredSettings({ restingHr: 60, maxHr: 175 })).toMatchObject({
+      restingHr: 60,
+      maxHr: 175,
+    });
+    expect(parseStoredSettings({ restingHr: 190, maxHr: 175 })).toMatchObject({
+      restingHr: 50,
+      maxHr: 180,
+    });
+    expect(parseStoredSettings({ restingHr: 60 })).toMatchObject({ restingHr: 50, maxHr: 180 });
+  });
+});
+
 describe('parseStoredSettings', () => {
   it('keeps valid stored values', () => {
     const stored = {
@@ -161,6 +211,8 @@ describe('parseStoredSettings', () => {
       overlayOpacity: 0.6,
       overlayBounds: { x: -1500, y: 40, width: 400, height: 150 },
       powerAverageSec: 0,
+      restingHr: 48,
+      maxHr: 172,
     };
     expect(parseStoredSettings(stored)).toEqual(stored);
   });
@@ -173,6 +225,8 @@ describe('parseStoredSettings', () => {
       overlayOpacity: 0.85,
       overlayBounds: null,
       powerAverageSec: 3,
+      restingHr: 50,
+      maxHr: 180,
     });
   });
 
@@ -190,6 +244,8 @@ describe('parseStoredSettings', () => {
       overlayOpacity: 0.85,
       overlayBounds: null,
       powerAverageSec: 3,
+      restingHr: 50,
+      maxHr: 180,
     });
   });
 
@@ -212,6 +268,8 @@ describe('parseStoredSettings', () => {
       overlayOpacity: 0.85,
       overlayBounds: null,
       powerAverageSec: 3,
+      restingHr: 50,
+      maxHr: 180,
     });
   });
 });

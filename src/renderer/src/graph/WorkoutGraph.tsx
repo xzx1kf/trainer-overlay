@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   graphScale,
+  heartRateFraction,
   NON_POWER_BLOCK_HEIGHT,
   profileBlocks,
-  type PowerTrace,
+  type TimelineTrace,
   type PowerZone,
   type Workout,
 } from '../../../core';
@@ -20,6 +21,37 @@ export const ZONE_COLOURS: Record<PowerZone, string> = {
 const HR_COLOUR = '#c084fc';
 const FREE_COLOUR = '#9ca3af';
 const TRACE_COLOUR = '#ffffff';
+/** Bright red, drawn over a dark outline so it stays distinct from the red Z6 blocks. */
+const HR_LINE_COLOUR = '#ff2d55';
+const HR_LINE_OUTLINE = 'rgba(0, 0, 0, 0.75)';
+
+type Point = [number, number];
+
+/** Stroke each segment as a polyline; a lone point becomes a short dash. */
+function strokeSegments(
+  ctx: CanvasRenderingContext2D,
+  segments: Point[][],
+  toPixel: (point: Point) => Point,
+  style: { colour: string; width: number },
+) {
+  ctx.strokeStyle = style.colour;
+  ctx.lineWidth = style.width;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  for (const segment of segments) {
+    ctx.beginPath();
+    segment.forEach((point, i) => {
+      const [px, py] = toPixel(point);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    if (segment.length === 1) {
+      const [px, py] = toPixel(segment[0]!);
+      ctx.lineTo(px + 1, py);
+    }
+    ctx.stroke();
+  }
+}
 
 export interface WorkoutGraphProps {
   workout: Workout;
@@ -27,15 +59,20 @@ export interface WorkoutGraphProps {
   ftp: number;
   /** Where the rider is, in workout seconds; `null` hides the cursor. */
   positionSec?: number | null;
-  trace?: PowerTrace;
-  /** Bump to redraw after `trace` changed (it is mutated in place). */
+  /** Live power by workout position. */
+  trace?: TimelineTrace;
+  /** Live heart rate by workout position, drawn as a red line. */
+  hrTrace?: TimelineTrace;
+  /** The HR line's scale: resting HR at the bottom, max HR at the top. */
+  hrRange?: { restingHr: number; maxHr: number };
+  /** Bump to redraw after a trace changed (they are mutated in place). */
   traceVersion?: number;
   className?: string;
 }
 
 /**
- * The workout profile coloured by power zone, with the live power trace and
- * a progress cursor on top. Drawn on a canvas: the profile is painted once
+ * The workout profile coloured by power zone, with the live power trace, the
+ * heart-rate line (on its own resting-to-max scale) and a progress cursor on top. Drawn on a canvas: the profile is painted once
  * per size/workout into an offscreen layer, so each live update only copies
  * that layer and draws the trace and cursor.
  */
@@ -44,6 +81,8 @@ export function WorkoutGraph({
   ftp,
   positionSec = null,
   trace,
+  hrTrace,
+  hrRange,
   traceVersion = 0,
   className,
 }: WorkoutGraphProps) {
@@ -103,21 +142,23 @@ export function WorkoutGraph({
     }
 
     if (trace && ftp > 0) {
-      ctx.strokeStyle = TRACE_COLOUR;
-      ctx.lineWidth = 1.5;
-      ctx.lineJoin = 'round';
-      for (const segment of trace.segments(totalSec, width)) {
-        ctx.beginPath();
-        segment.forEach(([sec, watts], i) => {
-          const px = scale.x(sec);
-          const py = Math.max(0, scale.y(watts / ftp));
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        });
-        if (segment.length === 1)
-          ctx.lineTo(scale.x(segment[0]![0]) + 1, scale.y(segment[0]![1] / ftp));
-        ctx.stroke();
-      }
+      strokeSegments(
+        ctx,
+        trace.segments(totalSec, width),
+        ([sec, watts]) => [scale.x(sec), Math.max(0, scale.y(watts / ftp))],
+        { colour: TRACE_COLOUR, width: 1.5 },
+      );
+    }
+
+    if (hrTrace && hrRange) {
+      const segments = hrTrace.segments(totalSec, width);
+      // 1 px in from the edges, so a clamped line stays visible.
+      const toPixel = ([sec, bpm]: Point): Point => [
+        scale.x(sec),
+        1 + (1 - heartRateFraction(bpm, hrRange.restingHr, hrRange.maxHr)) * (height - 2),
+      ];
+      strokeSegments(ctx, segments, toPixel, { colour: HR_LINE_OUTLINE, width: 3.5 });
+      strokeSegments(ctx, segments, toPixel, { colour: HR_LINE_COLOUR, width: 1.5 });
     }
 
     if (positionSec !== null && totalSec > 0) {
@@ -129,7 +170,7 @@ export function WorkoutGraph({
       ctx.lineTo(x, height);
       ctx.stroke();
     }
-  }, [layer, size, workout, ftp, positionSec, trace, traceVersion]);
+  }, [layer, size, workout, ftp, positionSec, trace, hrTrace, hrRange, traceVersion]);
 
   return <canvas ref={canvasRef} className={className} />;
 }

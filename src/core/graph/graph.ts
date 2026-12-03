@@ -106,16 +106,27 @@ export function graphScale(workout: Workout, size: { width: number; height: numb
 }
 
 /**
- * Live power recorded against workout position, one value per whole second
- * of the timeline. Riding a section again (after skipping back) replaces it.
+ * Where `bpm` sits between resting HR (0, the bottom of the graph) and max HR
+ * (1, the top), clamped to that range. The HR line uses its own scale because
+ * the graph's height is % FTP.
  */
-export class PowerTrace {
+export function heartRateFraction(bpm: number, restingHr: number, maxHr: number): number {
+  if (!(maxHr > restingHr)) return 0;
+  return Math.min(1, Math.max(0, (bpm - restingHr) / (maxHr - restingHr)));
+}
+
+/**
+ * A live value (power, heart rate) recorded against workout position, one
+ * value per whole second of the timeline. Riding a section again (after
+ * skipping back) replaces it.
+ */
+export class TimelineTrace {
   private readonly values: (number | undefined)[] = [];
 
-  /** Record `watts` at `positionSec` into the workout. */
-  add(positionSec: number, watts: number): void {
-    if (!(positionSec >= 0) || !Number.isFinite(watts)) return;
-    this.values[Math.floor(positionSec)] = watts;
+  /** Record `value` at `positionSec` into the workout. */
+  add(positionSec: number, value: number): void {
+    if (!(positionSec >= 0) || !Number.isFinite(value)) return;
+    this.values[Math.floor(positionSec)] = value;
   }
 
   clear(): void {

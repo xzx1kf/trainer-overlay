@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { PowerTrace, RollingAverage, type PowerAverageSec } from '../../../core';
+import {
+  DEFAULT_SETTINGS,
+  RollingAverage,
+  TimelineTrace,
+  type PowerAverageSec,
+  type Settings,
+} from '../../../core';
 import type { OverlayFrame, OverlayStatus } from '../../../preload/api';
 import { WorkoutGraph } from '../graph/WorkoutGraph';
 import { describeErg } from '../rideFormat';
 import { MetricsPanel } from './MetricsPanel';
 import './overlay.css';
+
+type HrRange = Pick<Settings, 'restingHr' | 'maxHr'>;
 
 interface Power {
   instant: number | undefined;
@@ -19,17 +27,31 @@ interface Power {
 export function Overlay() {
   const [frame, setFrame] = useState<OverlayFrame | null>(null);
   const [status, setStatus] = useState<OverlayStatus | null>(null);
-  // Live power against workout position, recorded from incoming frames.
-  const [trace] = useState(() => new PowerTrace());
+  // Live power and heart rate against workout position, recorded from incoming frames.
+  const [trace] = useState(() => new TimelineTrace());
+  const [hrTrace] = useState(() => new TimelineTrace());
   const [traceVersion, setTraceVersion] = useState(0);
   const rideId = useRef<number | null>(null);
   const [averager] = useState(() => new RollingAverage(3000));
   const [power, setPower] = useState<Power>({ instant: undefined, average: undefined });
   const [averageSec, setAverageSec] = useState<PowerAverageSec>(3);
+  const [hrRange, setHrRange] = useState<HrRange>({
+    restingHr: DEFAULT_SETTINGS.restingHr,
+    maxHr: DEFAULT_SETTINGS.maxHr,
+  });
 
   useEffect(() => {
-    void window.api.settings.get().then((s) => setAverageSec(s.powerAverageSec));
-    return window.api.settings.onChanged((s) => setAverageSec(s.powerAverageSec));
+    const apply = (s: Settings) => {
+      setAverageSec(s.powerAverageSec);
+      // Keep the same object while unchanged, so the graph doesn't redraw for nothing.
+      setHrRange((r) =>
+        r.restingHr === s.restingHr && r.maxHr === s.maxHr
+          ? r
+          : { restingHr: s.restingHr, maxHr: s.maxHr },
+      );
+    };
+    void window.api.settings.get().then(apply);
+    return window.api.settings.onChanged(apply);
   }, []);
 
   useEffect(
@@ -45,16 +67,20 @@ export function Overlay() {
         }
         const id = next.ride?.id ?? null;
         if (id !== rideId.current) {
-          trace.clear(); // a new ride (or none): start a fresh trace
+          // A new ride (or none): start fresh traces.
+          trace.clear();
+          hrTrace.clear();
           rideId.current = id;
         }
-        if (next.ride?.state === 'running' && powerW !== undefined) {
-          trace.add(next.ride.positionSec, powerW);
-          setTraceVersion((v) => v + 1);
+        if (next.ride?.state === 'running') {
+          const bpm = next.data?.heartRateBpm;
+          if (powerW !== undefined) trace.add(next.ride.positionSec, powerW);
+          if (bpm !== undefined) hrTrace.add(next.ride.positionSec, bpm);
+          if (powerW !== undefined || bpm !== undefined) setTraceVersion((v) => v + 1);
         }
         setFrame(next);
       }),
-    [trace, averager],
+    [trace, hrTrace, averager],
   );
   useEffect(() => {
     void window.api.overlay.getStatus().then(setStatus);
@@ -101,7 +127,15 @@ export function Overlay() {
       )}
       {frame ? (
         <div className={frame.ride ? 'body with-graph' : 'body'}>
-          {frame.ride && <Graph ride={frame.ride} trace={trace} traceVersion={traceVersion} />}
+          {frame.ride && (
+            <Graph
+              ride={frame.ride}
+              trace={trace}
+              hrTrace={hrTrace}
+              hrRange={hrRange}
+              traceVersion={traceVersion}
+            />
+          )}
           <MetricsPanel
             frame={frame}
             powerW={averageSec > 0 ? power.average : power.instant}
@@ -118,10 +152,14 @@ export function Overlay() {
 function Graph({
   ride,
   trace,
+  hrTrace,
+  hrRange,
   traceVersion,
 }: {
   ride: NonNullable<OverlayFrame['ride']>;
-  trace: PowerTrace;
+  trace: TimelineTrace;
+  hrTrace: TimelineTrace;
+  hrRange: HrRange;
   traceVersion: number;
 }) {
   const erg = describeErg(ride.mode);
@@ -133,6 +171,8 @@ function Graph({
         ftp={ride.ftp}
         positionSec={ride.positionSec}
         trace={trace}
+        hrTrace={hrTrace}
+        hrRange={hrRange}
         traceVersion={traceVersion}
       />
       <span className={erg.off ? 'step-label erg-off' : 'step-label'}>

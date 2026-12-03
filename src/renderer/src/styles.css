@@ -151,3 +151,12 @@ button.link {
   text-decoration: underline;
   cursor: pointer;
 }
+
+.hr-range input[aria-invalid='true'] {
+  outline: 2px solid #f87171;
+}
+
+.hr-range .error {
+  flex-basis: 100%;
+  margin: 0;
+}

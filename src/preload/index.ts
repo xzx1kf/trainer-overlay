@@ -1,6 +1,23 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { Settings, SettingsUpdate } from '../core';
-import { IpcChannel, type AppInfo, type BluetoothDeviceInfo, type TrainerOverlayApi } from './api';
+import {
+  IpcChannel,
+  type AppInfo,
+  type BluetoothDeviceInfo,
+  type OverlayFrame,
+  type OverlayStatus,
+  type TrainerOverlayApi,
+} from './api';
+
+/** Subscribe to a main -> renderer channel, passing on only the payload. */
+function subscribe<T>(channel: string, listener: (value: T) => void): () => void {
+  // The IPC event object must not reach the page.
+  const handler = (_event: IpcRendererEvent, value: T) => listener(value);
+  ipcRenderer.on(channel, handler);
+  return () => {
+    ipcRenderer.removeListener(channel, handler);
+  };
+}
 
 const beforeCloseHandlers = new Set<() => Promise<void> | void>();
 
@@ -46,6 +63,14 @@ const api: TrainerOverlayApi = {
         beforeCloseHandlers.delete(entry);
       };
     },
+  },
+  overlay: {
+    setVisible: (visible) =>
+      ipcRenderer.invoke(IpcChannel.setOverlayVisible, visible) as Promise<void>,
+    getStatus: () => ipcRenderer.invoke(IpcChannel.getOverlayStatus) as Promise<OverlayStatus>,
+    onStatus: (listener) => subscribe<OverlayStatus>(IpcChannel.overlayStatus, listener),
+    publish: (frame) => ipcRenderer.send(IpcChannel.publishOverlayFrame, frame),
+    onFrame: (listener) => subscribe<OverlayFrame>(IpcChannel.overlayFrame, listener),
   },
 };
 

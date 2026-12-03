@@ -1,60 +1,17 @@
-import type { ErgMode, InstantTarget, Trainer, Workout } from '../../core';
-import { useRide } from './useRide';
-
-function clock(sec: number): string {
-  const whole = Math.max(0, Math.ceil(sec));
-  const m = Math.floor(whole / 60);
-  return `${m}:${String(whole % 60).padStart(2, '0')}`;
-}
-
-function describeTarget(target: InstantTarget | null): string {
-  if (!target) return '–';
-  switch (target.kind) {
-    case 'power':
-      return `${Math.round(target.ftpFraction * 100)} % FTP`;
-    case 'heartRate':
-      return 'bpm' in target
-        ? `${target.bpm} bpm`
-        : `${Math.round(target.lthrFraction * 100)} % LTHR`;
-    case 'free':
-      return 'Free ride';
-  }
-}
-
-/** What the trainer is doing, in words; `off` marks ERG as released. */
-function describeErg(mode: ErgMode): { text: string; off: boolean } {
-  switch (mode.kind) {
-    case 'idle':
-      return { text: '–', off: false };
-    case 'erg':
-      return { text: `ERG ${mode.watts} W`, off: false };
-    case 'paused':
-      return mode.watts === null
-        ? { text: 'Paused · trainer unchanged', off: false }
-        : { text: `Paused · ERG ${mode.watts} W`, off: false };
-    case 'released': {
-      const why = {
-        heartRate: 'heart-rate step, ride to the target',
-        free: 'free ride',
-        finished: 'workout finished',
-      }[mode.reason];
-      return { text: `ERG off: ${why}`, off: true };
-    }
-  }
-}
+import type { Workout } from '../../core';
+import { stepLabel } from './overlayFrame';
+import { clock, describeErg, describeTarget } from './rideFormat';
+import type { RideControls } from './useRide';
 
 export function RidePanel({
-  trainer,
+  ride,
   workout,
-  ftp,
   connected,
 }: {
-  trainer: Trainer;
+  ride: RideControls;
   workout: Workout;
-  ftp: number;
   connected: boolean;
 }) {
-  const ride = useRide(trainer, workout, ftp);
   const view = ride.view;
 
   if (!view) {
@@ -69,11 +26,7 @@ export function RidePanel({
 
   const { snapshot, mode, error } = view;
   const erg = describeErg(mode);
-  const label =
-    snapshot.stepIndex === null
-      ? null
-      : (snapshot.step?.label ?? `Step ${snapshot.stepIndex + 1}`) +
-        ` (${snapshot.stepIndex + 1}/${workout.steps.length})`;
+  const label = stepLabel(snapshot, workout);
   const active = snapshot.state === 'running' || snapshot.state === 'paused';
 
   return (

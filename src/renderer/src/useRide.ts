@@ -96,7 +96,7 @@ export function useRide(trainer: Trainer, workout: Workout, ftp: number): RideCo
   };
 
   return {
-    view: view && { snapshot: view.snapshot, mode: view.mode, error: view.error },
+    view,
     start() {
       const player = new WorkoutPlayer(workout);
       const erg = new ErgController({ player, trainer, ftp });

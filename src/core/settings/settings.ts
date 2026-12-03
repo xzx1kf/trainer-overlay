@@ -3,6 +3,13 @@
  * (which stores them) and the renderer (which edits them) share one set of rules.
  */
 
+import {
+  OVERLAY_DEFAULT_OPACITY,
+  validateOverlayBounds,
+  validateOverlayOpacity,
+  type Rect,
+} from '../overlay/geometry';
+
 /**
  * Bump when the stored shape changes incompatibly, and teach
  * {@link parseStoredSettings} to migrate. New fields with a default don't need a bump.
@@ -15,6 +22,10 @@ export interface Settings {
   ftp: number;
   /** Use the simulated trainer instead of real hardware (development). */
   useSimulatedTrainer: boolean;
+  /** Overlay window opacity, 0.4–1. */
+  overlayOpacity: number;
+  /** Overlay window position and size; `null` = default placement. */
+  overlayBounds: Rect | null;
   // Later: lthr (bpm) and maxHr (bpm) for heart-rate targets.
 }
 
@@ -28,6 +39,8 @@ export const DEFAULT_SETTINGS: Settings = {
   version: SETTINGS_VERSION,
   ftp: 200,
   useSimulatedTrainer: false,
+  overlayOpacity: OVERLAY_DEFAULT_OPACITY,
+  overlayBounds: null,
 };
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -74,6 +87,22 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
         if (typeof value === 'boolean') next.useSimulatedTrainer = value;
         else errors[key] = 'useSimulatedTrainer must be true or false';
         break;
+      case 'overlayOpacity': {
+        const result = validateOverlayOpacity(value);
+        if (result.ok) next.overlayOpacity = result.value;
+        else errors[key] = result.error;
+        break;
+      }
+      case 'overlayBounds': {
+        if (value === null) {
+          next.overlayBounds = null;
+          break;
+        }
+        const result = validateOverlayBounds(value);
+        if (result.ok) next.overlayBounds = result.value;
+        else errors[key] = result.error;
+        break;
+      }
       default:
         errors[key] = `Unknown setting "${key}"`;
     }
@@ -89,6 +118,8 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
 export function parseStoredSettings(raw: unknown): Settings {
   const stored = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
   const ftp = validateFtp(stored['ftp']);
+  const opacity = validateOverlayOpacity(stored['overlayOpacity']);
+  const bounds = validateOverlayBounds(stored['overlayBounds']);
   return {
     version: SETTINGS_VERSION,
     ftp: ftp.ok ? ftp.value : DEFAULT_SETTINGS.ftp,
@@ -96,5 +127,7 @@ export function parseStoredSettings(raw: unknown): Settings {
       typeof stored['useSimulatedTrainer'] === 'boolean'
         ? stored['useSimulatedTrainer']
         : DEFAULT_SETTINGS.useSimulatedTrainer,
+    overlayOpacity: opacity.ok ? opacity.value : DEFAULT_SETTINGS.overlayOpacity,
+    overlayBounds: bounds.ok ? bounds.value : null,
   };
 }

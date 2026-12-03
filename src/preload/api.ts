@@ -2,7 +2,15 @@
  * The contract between the preload script and the renderer.
  * Everything the renderer can reach in the main process goes through here.
  */
-import type { Settings, SettingsPatch, SettingsUpdate } from '../core';
+import type {
+  ConnectionState,
+  ErgMode,
+  InstantTarget,
+  PlayerState,
+  Settings,
+  SettingsPatch,
+  SettingsUpdate,
+} from '../core';
 
 /** Explicit IPC channel names. Main registers handlers only for these. */
 export const IpcChannel = {
@@ -19,6 +27,16 @@ export const IpcChannel = {
   prepareToClose: 'window:prepare-to-close',
   /** Renderer -> main: done shutting down. */
   readyToClose: 'window:ready-to-close',
+  /** Renderer -> main: show or hide the overlay window. */
+  setOverlayVisible: 'overlay:set-visible',
+  /** Renderer -> main: current overlay status. */
+  getOverlayStatus: 'overlay:get-status',
+  /** Main -> renderer: sent to every window when the overlay status changes. */
+  overlayStatus: 'overlay:status',
+  /** Main window -> main: the latest live data for the overlay. */
+  publishOverlayFrame: 'overlay:publish',
+  /** Main -> overlay window: live data to show. */
+  overlayFrame: 'overlay:frame',
 } as const;
 
 export interface AppInfo {
@@ -60,9 +78,47 @@ export interface LifecycleApi {
   onBeforeClose(handler: () => Promise<void> | void): () => void;
 }
 
+export interface OverlayStatus {
+  visible: boolean;
+  /** Mouse clicks pass through the overlay to the window below. */
+  clickThrough: boolean;
+  /** Global shortcut that toggles click-through, or `null` if it couldn't be registered. */
+  clickThroughShortcut: string | null;
+}
+
+/** Live data the main window publishes for the overlay to show. */
+export interface OverlayFrame {
+  trainer: { name: string; state: ConnectionState };
+  /** Latest sample, or `null` when there is none (not connected). */
+  data: { powerW: number; cadenceRpm?: number; heartRateBpm?: number } | null;
+  /** The workout being ridden, or `null` when no ride is active. */
+  ride: {
+    workoutName: string;
+    state: PlayerState;
+    stepLabel: string | null;
+    elapsedSec: number;
+    lapElapsedSec: number;
+    lapRemainingSec: number;
+    target: InstantTarget | null;
+    mode: ErgMode;
+  } | null;
+}
+
+export interface OverlayApi {
+  setVisible(visible: boolean): Promise<void>;
+  getStatus(): Promise<OverlayStatus>;
+  /** Subscribe to status changes. Returns an unsubscribe function. */
+  onStatus(listener: (status: OverlayStatus) => void): () => void;
+  /** Main window: send the latest live data to the overlay. */
+  publish(frame: OverlayFrame): void;
+  /** Overlay window: receive live data. Returns an unsubscribe function. */
+  onFrame(listener: (frame: OverlayFrame) => void): () => void;
+}
+
 export interface TrainerOverlayApi {
   getAppInfo(): Promise<AppInfo>;
   settings: SettingsApi;
   bluetooth: BluetoothApi;
   lifecycle: LifecycleApi;
+  overlay: OverlayApi;
 }

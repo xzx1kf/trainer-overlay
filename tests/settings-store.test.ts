@@ -32,14 +32,10 @@ describe('SettingsStore', () => {
     await store.load();
     expect(await store.update({ ftp: 275 })).toEqual({
       ok: true,
-      settings: { version: 1, ftp: 275, useSimulatedTrainer: false },
+      settings: { ...DEFAULT_SETTINGS, ftp: 275 },
     });
-    expect(await readStored()).toEqual({ version: 1, ftp: 275, useSimulatedTrainer: false });
-    expect(await new SettingsStore(file).load()).toEqual({
-      version: 1,
-      ftp: 275,
-      useSimulatedTrainer: false,
-    });
+    expect(await readStored()).toEqual({ ...DEFAULT_SETTINGS, ftp: 275 });
+    expect(await new SettingsStore(file).load()).toEqual({ ...DEFAULT_SETTINGS, ftp: 275 });
   });
 
   it('does not save or change anything for an invalid update', async () => {
@@ -63,6 +59,6 @@ describe('SettingsStore', () => {
     const store = new SettingsStore(file);
     await store.load();
     await Promise.all([240, 250, 260].map((ftp) => store.update({ ftp })));
-    expect(await readStored()).toEqual({ version: 1, ftp: 260, useSimulatedTrainer: false });
+    expect(await readStored()).toEqual({ ...DEFAULT_SETTINGS, ftp: 260 });
   });
 });

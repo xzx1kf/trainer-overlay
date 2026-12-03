@@ -36,8 +36,17 @@ export interface FecTrainerOptions {
   reconnectDelaysMs?: readonly number[];
   /** Give up after this many failed attempts. Default 30 (about 5 minutes). */
   maxReconnectAttempts?: number;
-  /** How long to wait for the "leave ERG" write when disconnecting. Default 1000 ms. */
+  /** How long to wait for each "leave ERG" write when disconnecting. Default 1000 ms. */
   releaseTimeoutMs?: number;
+  /**
+   * Tries at the "leave ERG" write when disconnecting. Default 2: a GATT write
+   * can fail for no stated reason on Windows (#43), and a second try usually
+   * gets through. Worst case with the defaults stays inside the 3 s the app
+   * allows for closing.
+   */
+  releaseAttempts?: number;
+  /** Pause before trying the release again. Default 150 ms. */
+  releaseRetryDelayMs?: number;
   now?: () => number;
   /** Where problems go (bad frames, rejected commands, reconnects). Default console.warn. */
   log?: (message: string) => void;
@@ -58,6 +67,8 @@ export class FecTrainer implements Trainer {
   private readonly reconnectDelaysMs: readonly number[];
   private readonly maxReconnectAttempts: number;
   private readonly releaseTimeoutMs: number;
+  private readonly releaseAttempts: number;
+  private readonly releaseRetryDelayMs: number;
   private readonly now: () => number;
   private readonly log: (message: string) => void;
 
@@ -75,6 +86,8 @@ export class FecTrainer implements Trainer {
     this.reconnectDelaysMs = options.reconnectDelaysMs ?? [1000, 2000, 5000, 10_000];
     this.maxReconnectAttempts = options.maxReconnectAttempts ?? 30;
     this.releaseTimeoutMs = options.releaseTimeoutMs ?? 1000;
+    this.releaseAttempts = Math.max(1, options.releaseAttempts ?? 2);
+    this.releaseRetryDelayMs = options.releaseRetryDelayMs ?? 150;
     this.now = options.now ?? (() => performance.now());
     this.log = options.log ?? ((message) => console.warn(`[trainer] ${message}`));
 
@@ -111,13 +124,7 @@ export class FecTrainer implements Trainer {
     this.command = undefined;
     if (this.currentState !== 'disconnected') this.setState('disconnected');
 
-    if (wasConnected) {
-      try {
-        await withTimeout(this.transport.write(encodeBasicResistance(0)), this.releaseTimeoutMs);
-      } catch (error) {
-        this.log(`Could not release ERG before disconnecting: ${String(error)}`);
-      }
-    }
+    if (wasConnected) await this.release();
     try {
       await this.transport.disconnect();
     } catch (error) {
@@ -144,6 +151,24 @@ export class FecTrainer implements Trainer {
 
   onStateChange(listener: (state: ConnectionState) => void): Unsubscribe {
     return this.stateChanges.on(listener);
+  }
+
+  /** Take the trainer out of ERG (best effort, retried), before closing the link. */
+  private async release(): Promise<void> {
+    for (let attempt = 1; attempt <= this.releaseAttempts; attempt++) {
+      try {
+        await withTimeout(this.transport.write(encodeBasicResistance(0)), this.releaseTimeoutMs);
+        if (attempt > 1) this.log(`Released ERG on attempt ${attempt}`);
+        return;
+      } catch (error) {
+        if (attempt === this.releaseAttempts) {
+          this.log(`Could not release ERG before disconnecting: ${String(error)}`);
+          return;
+        }
+        this.log(`Releasing ERG failed (attempt ${attempt}), trying again: ${String(error)}`);
+        await new Promise((resolve) => setTimeout(resolve, this.releaseRetryDelayMs));
+      }
+    }
   }
 
   private send(command: Command): Promise<void> {

@@ -12,6 +12,7 @@ import type {
   Settings,
   SettingsPatch,
   SettingsUpdate,
+  ShutdownPhase,
   Workout,
 } from '../core';
 
@@ -103,10 +104,13 @@ export interface BluetoothApi {
 
 export interface LifecycleApi {
   /**
-   * Run `handler` before the window closes (e.g. release ERG and disconnect).
-   * Main waits up to 3 s for all handlers. Returns an unsubscribe function.
+   * Run `handler` before the window closes. Handlers run in phases (#43):
+   * every `release` handler (take the trainer out of ERG, save the ride)
+   * finishes before any `disconnect` handler (other sensors) starts, so their
+   * Bluetooth operations don't collide. Main waits up to 3 s in all.
+   * Returns an unsubscribe function.
    */
-  onBeforeClose(handler: () => Promise<void> | void): () => void;
+  onBeforeClose(handler: () => Promise<void> | void, phase?: ShutdownPhase): () => void;
 }
 
 export interface OverlayStatus {

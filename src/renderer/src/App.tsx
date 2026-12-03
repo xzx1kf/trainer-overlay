@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { AppInfo } from '../../preload/api';
 import { FtpForm } from './FtpForm';
+import { HeartRatePanel } from './HeartRatePanel';
 import { OverlayControls } from './OverlayControls';
 import { TrainerPanel } from './TrainerPanel';
+import { useHeartRate } from './useHeartRate';
 import { useSettings } from './useSettings';
 import { WorkoutPanel, type LoadedWorkout } from './WorkoutPanel';
 
@@ -10,6 +12,7 @@ export function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const settings = useSettings();
   const [loaded, setLoaded] = useState<LoadedWorkout | null>(null);
+  const heartRate = useHeartRate();
 
   useEffect(() => {
     void window.api.getAppInfo().then(setInfo);
@@ -30,7 +33,9 @@ export function App() {
             useSimulatedTrainer={settings.useSimulatedTrainer}
             ftp={settings.ftp}
             workout={loaded?.workout ?? null}
+            heartRate={heartRate.latest}
           />
+          <HeartRatePanel heartRate={heartRate} />
         </>
       )}
       {info && (

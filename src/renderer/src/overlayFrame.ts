@@ -1,4 +1,4 @@
-import type { ConnectionState, PlayerSnapshot, Trainer, TrainerData, Workout } from '../../core';
+import type { ConnectionState, LiveData, PlayerSnapshot, Trainer, Workout } from '../../core';
 import type { OverlayFrame } from '../../preload/api';
 import type { RideView } from './useRide';
 
@@ -13,18 +13,13 @@ export function stepLabel(snapshot: PlayerSnapshot, workout: Workout): string | 
 export function buildOverlayFrame(
   trainer: Trainer,
   state: ConnectionState,
-  latest: TrainerData | null,
+  data: LiveData | null,
   ftp: number,
   ride: RideView | null,
 ): OverlayFrame {
   return {
     trainer: { name: trainer.name, state },
-    data: latest && {
-      timestamp: latest.timestamp,
-      powerW: latest.powerW,
-      ...(latest.cadenceRpm !== undefined ? { cadenceRpm: latest.cadenceRpm } : {}),
-      ...(latest.heartRateBpm !== undefined ? { heartRateBpm: latest.heartRateBpm } : {}),
-    },
+    data,
     ride: ride && {
       id: ride.id,
       workout: ride.workout,

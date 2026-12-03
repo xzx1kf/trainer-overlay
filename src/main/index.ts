@@ -11,9 +11,10 @@ import {
   type RideCommand,
   type WorkoutFile,
 } from '../preload/api';
+import { isOverlayPanel } from '../core';
 import { attachBluetoothPicker, registerBluetoothIpc } from './bluetooth-picker';
 import { guardWindowClose } from './close-guard';
-import { OverlayWindow } from './overlay-window';
+import { Overlays } from './overlay-window';
 import { SettingsStore } from './settings-store';
 
 const PRELOAD = join(import.meta.dirname, '../preload/index.cjs');
@@ -85,7 +86,7 @@ function broadcast(channel: string, value: unknown): void {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send(channel, value);
 }
 
-function registerIpc(settings: SettingsStore, overlay: OverlayWindow): void {
+function registerIpc(settings: SettingsStore, overlay: Overlays): void {
   ipcMain.handle(IpcChannel.getAppInfo, (): AppInfo => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -106,9 +107,10 @@ function registerIpc(settings: SettingsStore, overlay: OverlayWindow): void {
     return result;
   });
 
-  ipcMain.handle(IpcChannel.setOverlayVisible, (_event, visible: unknown) => {
-    if (typeof visible === 'boolean') overlay.setVisible(visible);
+  ipcMain.handle(IpcChannel.setOverlayVisible, (_event, panel: unknown, visible: unknown) => {
+    if (isOverlayPanel(panel) && typeof visible === 'boolean') overlay.setVisible(panel, visible);
   });
+  ipcMain.handle(IpcChannel.showOverlaysForRide, () => overlay.showForRide());
   ipcMain.handle(IpcChannel.getOverlayStatus, () => overlay.status);
   ipcMain.handle(IpcChannel.openWorkoutFile, async (event): Promise<WorkoutFile | null> => {
     const owner = BrowserWindow.fromWebContents(event.sender);
@@ -143,12 +145,12 @@ function registerIpc(settings: SettingsStore, overlay: OverlayWindow): void {
 void app.whenReady().then(async () => {
   const settings = new SettingsStore(join(app.getPath('userData'), 'settings.json'));
   await settings.load();
-  const overlay = new OverlayWindow({
+  const overlay = new Overlays({
     preload: PRELOAD,
-    load: (win) => loadRenderer(win, 'overlay'),
+    load: (win, panel) => loadRenderer(win, `overlay-${panel}`),
     getSettings: () => settings.get(),
-    saveBounds: (overlayBounds) =>
-      void settings.update({ overlayBounds }).then((result) => {
+    savePanel: (panel, patch) =>
+      void settings.update({ overlays: { [panel]: patch } }).then((result) => {
         if (result.ok) broadcast(IpcChannel.settingsChanged, result.settings);
       }),
     broadcast: (status) => broadcast(IpcChannel.overlayStatus, status),

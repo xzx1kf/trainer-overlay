@@ -59,15 +59,15 @@ export function TrainerPanel({
 
   function startRide(toRide: Workout) {
     ride.start(toRide);
-    // The point of riding: the overlay comes up over the video.
-    void window.api.overlay.setVisible(true);
+    // The point of riding: the overlays come up over the video.
+    void window.api.overlay.showForRide();
   }
   const [target, setTarget] = useState('200');
   const [error, setError] = useState<string | null>(null);
   // True while the first connect is choosing a device (not during a reconnect).
   const [picking, setPicking] = useState(false);
 
-  // Keep the overlay window up to date.
+  // Keep the overlay windows up to date.
   useEffect(() => {
     window.api.overlay.publish(buildOverlayFrame(trainer, state, latest, ftp, ride.view));
   }, [trainer, state, latest, ftp, ride.view]);

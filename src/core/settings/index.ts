@@ -10,6 +10,7 @@ export {
   SETTINGS_VERSION,
   validateFtp,
   validateHeartRate,
+  type OverlayPanelSettings,
   type PowerAverageSec,
   type Settings,
   type SettingsPatch,

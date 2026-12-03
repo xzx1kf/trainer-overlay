@@ -1,5 +1,12 @@
 import { BrowserWindow, screen } from 'electron';
-import { OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, placeOverlay, type Settings } from '../core';
+import {
+  OVERLAY_PANEL_SPECS,
+  OVERLAY_PANELS,
+  placeOverlay,
+  type OverlayPanel,
+  type OverlayPanelSettings,
+  type Settings,
+} from '../core';
 import {
   IpcChannel,
   type OverlayFrame,
@@ -7,13 +14,13 @@ import {
   type RideCommand,
 } from '../preload/api';
 
-export interface OverlayWindowOptions {
+export interface OverlaysOptions {
   preload: string;
-  /** Load the renderer's overlay view into the window. */
-  load(win: BrowserWindow): void;
+  /** Load the renderer's view for `panel` into the window. */
+  load(win: BrowserWindow, panel: OverlayPanel): void;
   getSettings(): Settings;
-  /** Persist the overlay's bounds after the user moves or resizes it. */
-  saveBounds(bounds: Settings['overlayBounds']): void;
+  /** Persist part of one panel's settings (bounds after a move, enabled after show/hide). */
+  savePanel(panel: OverlayPanel, patch: Partial<OverlayPanelSettings>): void;
   /** Tell every window the status changed. */
   broadcast(status: OverlayStatus): void;
 }
@@ -22,17 +29,139 @@ export interface OverlayWindowOptions {
 const SAVE_DELAY_MS = 400;
 
 /**
- * The always-on-top overlay that sits over a video. Created on first show
- * and kept (hidden) afterwards, so it reopens where it was.
+ * One always-on-top overlay window (the graph or the metrics). Created on
+ * first show and kept (hidden) afterwards, so it reopens where it was.
  *
  * - frameless and transparent, at the `screen-saver` level so it stays above
  *   a browser in fullscreen
  * - never in the taskbar and never focused, so it doesn't take keys from the video
- * - click-through on demand, so clicks reach the video underneath
  */
-export class OverlayWindow {
+class OverlayWindow {
   private win: BrowserWindow | null = null;
-  private visible = false;
+  visible = false;
+  private saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(
+    readonly panel: OverlayPanel,
+    private readonly options: OverlaysOptions,
+    /** Called each time the page (re)loads, to bring it up to date. */
+    private readonly onLoaded: (win: BrowserWindow) => void,
+  ) {}
+
+  get window(): BrowserWindow | null {
+    return this.win;
+  }
+
+  show(): void {
+    const win = this.win ?? this.create();
+    // showInactive: appear without taking focus from the video.
+    if (win.webContents.isLoading()) win.once('ready-to-show', () => win.showInactive());
+    else win.showInactive();
+    // Some apps raise themselves when going fullscreen; reassert the level.
+    win.setAlwaysOnTop(true, 'screen-saver');
+    this.visible = true;
+  }
+
+  hide(): void {
+    this.win?.hide();
+    this.visible = false;
+  }
+
+  /** Apply settings that changed elsewhere (opacity, or bounds reset to default). */
+  applySettings(settings: Settings): void {
+    if (!this.win) return;
+    const own = settings.overlays[this.panel];
+    this.win.setOpacity(own.opacity);
+    if (own.bounds === null) this.win.setBounds(this.placement(settings));
+  }
+
+  send(channel: string, value: unknown): void {
+    this.win?.webContents.send(channel, value);
+  }
+
+  destroy(): void {
+    clearTimeout(this.saveTimer);
+    this.win?.destroy();
+    this.win = null;
+    this.visible = false;
+  }
+
+  private create(): BrowserWindow {
+    const settings = this.options.getSettings();
+    const spec = OVERLAY_PANEL_SPECS[this.panel];
+    const win = new BrowserWindow({
+      ...this.placement(settings),
+      minWidth: spec.minWidth,
+      minHeight: spec.minHeight,
+      frame: false,
+      transparent: true,
+      backgroundColor: '#00000000',
+      hasShadow: false,
+      resizable: true,
+      maximizable: false,
+      minimizable: false,
+      fullscreenable: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      focusable: false,
+      show: false,
+      title: `trainer-overlay: ${spec.title}`,
+      webPreferences: {
+        preload: this.options.preload,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    win.setAlwaysOnTop(true, 'screen-saver');
+    win.setOpacity(settings.overlays[this.panel].opacity);
+    // On Windows with display scaling, a frameless transparent window comes
+    // out a few px larger than asked (475×205 → 482×208 at 125 %), so a
+    // saved size would creep on every restart. Setting the bounds again is exact
+    // to within 1 px of rounding, which settles after one save.
+    win.setBounds(this.placement(settings));
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    // Never navigate away from the overlay page (e.g. a file dropped on it).
+    win.webContents.on('will-navigate', (event) => event.preventDefault());
+    win.on('moved', () => this.scheduleSave());
+    win.on('resized', () => this.scheduleSave());
+    win.on('closed', () => {
+      this.win = null;
+      this.visible = false;
+    });
+    win.webContents.on('did-finish-load', () => this.onLoaded(win));
+
+    this.win = win;
+    this.options.load(win, this.panel);
+    return win;
+  }
+
+  private placement(settings: Settings) {
+    const displays = screen.getAllDisplays().map((d) => d.workArea);
+    return placeOverlay(
+      this.panel,
+      settings.overlays[this.panel].bounds,
+      displays,
+      screen.getPrimaryDisplay().workArea,
+    );
+  }
+
+  private scheduleSave(): void {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => {
+      if (!this.win || this.win.isDestroyed()) return;
+      const { x, y, width, height } = this.win.getBounds();
+      this.options.savePanel(this.panel, { bounds: { x, y, width, height } });
+    }, SAVE_DELAY_MS);
+  }
+}
+
+/**
+ * The overlay windows (graph and metrics) and what they share: click-through,
+ * the shortcuts shown in their top bars, and the latest live data.
+ */
+export class Overlays {
+  private readonly windows: Record<OverlayPanel, OverlayWindow>;
   private clickThrough = false;
   private shortcut: string | null = null;
   private rideShortcuts: Record<RideCommand, string | null> = {
@@ -40,15 +169,22 @@ export class OverlayWindow {
     skipForward: null,
     skipBack: null,
   };
-  private saveTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Latest live data, replayed to the overlay when its page (re)loads. */
+  /** Latest live data, replayed to an overlay when its page (re)loads. */
   private lastFrame: OverlayFrame | null = null;
 
-  constructor(private readonly options: OverlayWindowOptions) {}
+  constructor(private readonly options: OverlaysOptions) {
+    const make = (panel: OverlayPanel) =>
+      new OverlayWindow(panel, options, (win) => {
+        this.applyClickThrough(win);
+        // The main window only publishes on change: catch a new page up.
+        if (this.lastFrame) win.webContents.send(IpcChannel.overlayFrame, this.lastFrame);
+      });
+    this.windows = { graph: make('graph'), metrics: make('metrics') };
+  }
 
   get status(): OverlayStatus {
     return {
-      visible: this.visible,
+      visible: { graph: this.windows.graph.visible, metrics: this.windows.metrics.visible },
       clickThrough: this.clickThrough,
       clickThroughShortcut: this.shortcut,
       rideShortcuts: this.rideShortcuts,
@@ -67,117 +203,52 @@ export class OverlayWindow {
     this.notify();
   }
 
-  setVisible(visible: boolean): void {
-    if (visible) {
-      const win = this.win ?? this.create();
-      // showInactive: appear without taking focus from the video.
-      if (win.webContents.isLoading()) win.once('ready-to-show', () => win.showInactive());
-      else win.showInactive();
-      // Some apps raise themselves when going fullscreen; reassert the level.
-      win.setAlwaysOnTop(true, 'screen-saver');
-    } else {
-      this.win?.hide();
+  /**
+   * Show or hide one panel because the rider asked to. Remembered as the
+   * panel's `enabled` setting, so the next ride shows the same panels.
+   */
+  setVisible(panel: OverlayPanel, visible: boolean): void {
+    if (visible) this.windows[panel].show();
+    else this.windows[panel].hide();
+    if (this.options.getSettings().overlays[panel].enabled !== visible) {
+      this.options.savePanel(panel, { enabled: visible });
     }
-    this.visible = visible;
+    this.notify();
+  }
+
+  /** A ride started: show the panels the rider has switched on. */
+  showForRide(): void {
+    const { overlays } = this.options.getSettings();
+    for (const panel of OVERLAY_PANELS) if (overlays[panel].enabled) this.windows[panel].show();
     this.notify();
   }
 
   toggleClickThrough(): void {
     this.clickThrough = !this.clickThrough;
-    this.applyClickThrough();
+    for (const panel of OVERLAY_PANELS) {
+      const win = this.windows[panel].window;
+      if (win) this.applyClickThrough(win);
+    }
     this.notify();
   }
 
-  /** Apply settings that changed elsewhere (opacity, or bounds reset to default). */
   applySettings(settings: Settings): void {
-    if (!this.win) return;
-    this.win.setOpacity(settings.overlayOpacity);
-    if (settings.overlayBounds === null) this.win.setBounds(this.placement(settings));
+    for (const panel of OVERLAY_PANELS) this.windows[panel].applySettings(settings);
   }
 
   forward(frame: OverlayFrame): void {
     this.lastFrame = frame;
-    this.win?.webContents.send(IpcChannel.overlayFrame, frame);
+    for (const panel of OVERLAY_PANELS) this.windows[panel].send(IpcChannel.overlayFrame, frame);
   }
 
   destroy(): void {
-    clearTimeout(this.saveTimer);
-    this.win?.destroy();
-    this.win = null;
+    for (const panel of OVERLAY_PANELS) this.windows[panel].destroy();
   }
 
-  private create(): BrowserWindow {
-    const settings = this.options.getSettings();
-    const win = new BrowserWindow({
-      ...this.placement(settings),
-      minWidth: OVERLAY_MIN_WIDTH,
-      minHeight: OVERLAY_MIN_HEIGHT,
-      frame: false,
-      transparent: true,
-      backgroundColor: '#00000000',
-      hasShadow: false,
-      resizable: true,
-      maximizable: false,
-      minimizable: false,
-      fullscreenable: false,
-      alwaysOnTop: true,
-      skipTaskbar: true,
-      focusable: false,
-      show: false,
-      title: 'trainer-overlay',
-      webPreferences: {
-        preload: this.options.preload,
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-      },
-    });
-    win.setAlwaysOnTop(true, 'screen-saver');
-    win.setOpacity(settings.overlayOpacity);
-    // On Windows with display scaling, a frameless transparent window comes
-    // out a few px larger than asked (475×205 → 482×208 at 125 %), so a
-    // saved size would creep on every restart. Setting the bounds again is exact
-    // to within 1 px of rounding, which settles after one save.
-    win.setBounds(this.placement(settings));
-    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    // Never navigate away from the overlay page (e.g. a file dropped on it).
-    win.webContents.on('will-navigate', (event) => event.preventDefault());
-    win.on('moved', () => this.scheduleSave());
-    win.on('resized', () => this.scheduleSave());
-    win.on('closed', () => {
-      this.win = null;
-      this.visible = false;
-    });
-    win.webContents.on('did-finish-load', () => {
-      this.applyClickThrough();
-      // The main window only publishes on change: catch a new page up.
-      if (this.lastFrame) win.webContents.send(IpcChannel.overlayFrame, this.lastFrame);
-    });
-
-    this.win = win;
-    this.options.load(win);
-    return win;
-  }
-
-  private placement(settings: Settings) {
-    const displays = screen.getAllDisplays().map((d) => d.workArea);
-    return placeOverlay(settings.overlayBounds, displays, screen.getPrimaryDisplay().workArea);
-  }
-
-  private applyClickThrough(): void {
-    if (!this.win) return;
+  private applyClickThrough(win: BrowserWindow): void {
     // forward: still deliver mouse moves, so the page can react to hover later.
-    this.win.setIgnoreMouseEvents(this.clickThrough, { forward: true });
-    this.win.webContents.send(IpcChannel.overlayStatus, this.status);
-  }
-
-  private scheduleSave(): void {
-    clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => {
-      if (!this.win || this.win.isDestroyed()) return;
-      const { x, y, width, height } = this.win.getBounds();
-      this.options.saveBounds({ x, y, width, height });
-    }, SAVE_DELAY_MS);
+    win.setIgnoreMouseEvents(this.clickThrough, { forward: true });
+    win.webContents.send(IpcChannel.overlayStatus, this.status);
   }
 
   private notify(): void {

@@ -160,3 +160,7 @@ button.link {
   flex-basis: 100%;
   margin: 0;
 }
+
+.overlay-controls .overlay-name {
+  min-width: 4.5rem;
+}

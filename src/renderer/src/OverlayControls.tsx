@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react';
-import { OVERLAY_OPACITY_MAX, OVERLAY_OPACITY_MIN, type PowerAverageSec } from '../../core';
+import {
+  OVERLAY_OPACITY_MAX,
+  OVERLAY_OPACITY_MIN,
+  OVERLAY_PANEL_SPECS,
+  OVERLAY_PANELS,
+  type OverlayPanel,
+  type PowerAverageSec,
+  type Settings,
+} from '../../core';
 import type { OverlayStatus } from '../../preload/api';
 
-/** Show/hide the overlay window and set its opacity. */
+/** Show/hide each overlay window, set its opacity, and reset positions. */
 export function OverlayControls({
-  opacity,
+  overlays,
   powerAverageSec,
 }: {
-  opacity: number;
+  overlays: Settings['overlays'];
   powerAverageSec: PowerAverageSec;
 }) {
   const [status, setStatus] = useState<OverlayStatus | null>(null);
@@ -20,28 +28,52 @@ export function OverlayControls({
   if (!status) return null;
   const shortcut = status.clickThroughShortcut?.replace('Control', 'Ctrl');
 
-  return (
-    <section className="overlay-controls">
-      <h2>Overlay</h2>
-      <div className="row">
-        <button onClick={() => void window.api.overlay.setVisible(!status.visible)}>
-          {status.visible ? 'Hide overlay' : 'Show overlay'}
+  const row = (panel: OverlayPanel) => {
+    const { title } = OVERLAY_PANEL_SPECS[panel];
+    const visible = status.visible[panel];
+    const opacity = Math.round(overlays[panel].opacity * 100);
+    const id = `overlay-opacity-${panel}`;
+    return (
+      <div className="row overlay-row" key={panel}>
+        <strong className="overlay-name">{title}</strong>
+        <button onClick={() => void window.api.overlay.setVisible(panel, !visible)}>
+          {visible ? 'Hide' : 'Show'}
         </button>
-        <label htmlFor="overlay-opacity">Opacity</label>
+        <label htmlFor={id}>Opacity</label>
         <input
-          id="overlay-opacity"
+          id={id}
           type="range"
           min={OVERLAY_OPACITY_MIN * 100}
           max={OVERLAY_OPACITY_MAX * 100}
           step={5}
-          value={Math.round(opacity * 100)}
+          value={opacity}
           onChange={(e) =>
-            void window.api.settings.update({ overlayOpacity: Number(e.target.value) / 100 })
+            void window.api.settings.update({
+              overlays: { [panel]: { opacity: Number(e.target.value) / 100 } },
+            })
           }
         />
-        <span className="unit">{Math.round(opacity * 100)} %</span>
-        <button onClick={() => void window.api.settings.update({ overlayBounds: null })}>
-          Reset position
+        <span className="unit">{opacity} %</span>
+        <span className="muted">
+          {overlays[panel].enabled ? 'shows when a ride starts' : 'off for rides'}
+        </span>
+      </div>
+    );
+  };
+
+  return (
+    <section className="overlay-controls">
+      <h2>Overlays</h2>
+      {OVERLAY_PANELS.map(row)}
+      <div className="row">
+        <button
+          onClick={() =>
+            void window.api.settings.update({
+              overlays: { graph: { bounds: null }, metrics: { bounds: null } },
+            })
+          }
+        >
+          Reset positions
         </button>
       </div>
       <label className="toggle">
@@ -55,7 +87,7 @@ export function OverlayControls({
         Show 3 s average power
       </label>
       <p className="muted">
-        Click-through: <strong>{status.clickThrough ? 'on' : 'off'}</strong>
+        Click-through (both overlays): <strong>{status.clickThrough ? 'on' : 'off'}</strong>
         {shortcut
           ? ` · press ${shortcut} anywhere to toggle`
           : ' · shortcut unavailable (another app is using it)'}

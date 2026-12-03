@@ -67,8 +67,9 @@ const api: TrainerOverlayApi = {
     },
   },
   overlay: {
-    setVisible: (visible) =>
-      ipcRenderer.invoke(IpcChannel.setOverlayVisible, visible) as Promise<void>,
+    setVisible: (panel, visible) =>
+      ipcRenderer.invoke(IpcChannel.setOverlayVisible, panel, visible) as Promise<void>,
+    showForRide: () => ipcRenderer.invoke(IpcChannel.showOverlaysForRide) as Promise<void>,
     getStatus: () => ipcRenderer.invoke(IpcChannel.getOverlayStatus) as Promise<OverlayStatus>,
     onStatus: (listener) => subscribe<OverlayStatus>(IpcChannel.overlayStatus, listener),
     publish: (frame) => ipcRenderer.send(IpcChannel.publishOverlayFrame, frame),

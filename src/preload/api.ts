@@ -7,6 +7,7 @@ import type {
   ErgMode,
   InstantTarget,
   LiveData,
+  OverlayPanel,
   PlayerState,
   Settings,
   SettingsPatch,
@@ -29,8 +30,10 @@ export const IpcChannel = {
   prepareToClose: 'window:prepare-to-close',
   /** Renderer -> main: done shutting down. */
   readyToClose: 'window:ready-to-close',
-  /** Renderer -> main: show or hide the overlay window. */
+  /** Renderer -> main: show or hide one overlay window (remembered for the next ride). */
   setOverlayVisible: 'overlay:set-visible',
+  /** Renderer -> main: a ride started; show the overlay windows that are switched on. */
+  showOverlaysForRide: 'overlay:show-for-ride',
   /** Renderer -> main: current overlay status. */
   getOverlayStatus: 'overlay:get-status',
   /** Main -> renderer: sent to every window when the overlay status changes. */
@@ -98,7 +101,8 @@ export interface LifecycleApi {
 }
 
 export interface OverlayStatus {
-  visible: boolean;
+  /** Which overlay windows are on screen. */
+  visible: Record<OverlayPanel, boolean>;
   /** Mouse clicks pass through the overlay to the window below. */
   clickThrough: boolean;
   /** Global shortcut that toggles click-through, or `null` if it couldn't be registered. */
@@ -136,7 +140,10 @@ export interface OverlayFrame {
 }
 
 export interface OverlayApi {
-  setVisible(visible: boolean): Promise<void>;
+  /** Show or hide one overlay window; remembered as whether it shows with a ride. */
+  setVisible(panel: OverlayPanel, visible: boolean): Promise<void>;
+  /** Show the overlay windows that are switched on (when a ride starts). */
+  showForRide(): Promise<void>;
   getStatus(): Promise<OverlayStatus>;
   /** Subscribe to status changes. Returns an unsubscribe function. */
   onStatus(listener: (status: OverlayStatus) => void): () => void;

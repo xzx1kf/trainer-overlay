@@ -204,3 +204,26 @@ html.overlay-view #root {
 .metrics-panel .metric.off dd {
   color: #fbbf24;
 }
+
+/* --- separate windows (#36) --------------------------------------------- */
+
+.overlay .placeholder {
+  margin: 0;
+  color: #888;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* The metrics window has the whole height to itself: centre the numbers and
+   let them grow with the window in both directions. */
+.overlay-metrics .body {
+  justify-content: center;
+}
+
+.overlay-metrics .metrics-panel .power-cell .value {
+  font-size: clamp(24px, min(14vw, 48vh), 84px);
+}
+
+.overlay-metrics .metrics-panel dd {
+  font-size: clamp(12px, min(5.5vw, 17vh), 30px);
+}

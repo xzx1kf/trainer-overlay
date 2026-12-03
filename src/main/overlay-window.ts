@@ -114,6 +114,11 @@ export class OverlayWindow {
     });
     win.setAlwaysOnTop(true, 'screen-saver');
     win.setOpacity(settings.overlayOpacity);
+    // On Windows with display scaling, a frameless transparent window comes
+    // out a few px larger than asked (475×205 → 482×208 at 125 %), so a
+    // saved size would creep on every restart. Setting the bounds again is exact
+    // to within 1 px of rounding, which settles after one save.
+    win.setBounds(this.placement(settings));
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.on('moved', () => this.scheduleSave());
     win.on('resized', () => this.scheduleSave());

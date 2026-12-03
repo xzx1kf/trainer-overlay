@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { runShutdown, type ShutdownHandler } from '../core/lifecycle/shutdown';
 import type { Settings, SettingsUpdate } from '../core';
 import {
   IpcChannel,
@@ -22,12 +23,10 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
   };
 }
 
-const beforeCloseHandlers = new Set<() => Promise<void> | void>();
+const beforeCloseHandlers = new Set<ShutdownHandler>();
 
 ipcRenderer.on(IpcChannel.prepareToClose, () => {
-  void Promise.allSettled([...beforeCloseHandlers].map(async (handler) => handler())).then(() =>
-    ipcRenderer.send(IpcChannel.readyToClose),
-  );
+  void runShutdown(beforeCloseHandlers).then(() => ipcRenderer.send(IpcChannel.readyToClose));
 });
 
 const api: TrainerOverlayApi = {
@@ -58,9 +57,9 @@ const api: TrainerOverlayApi = {
       ipcRenderer.invoke(IpcChannel.chooseBluetoothDevice, deviceId) as Promise<boolean>,
   },
   lifecycle: {
-    onBeforeClose: (handler) => {
+    onBeforeClose: (handler, phase = 'release') => {
       // Wrap so the same function can be registered twice and removed independently.
-      const entry = () => handler();
+      const entry: ShutdownHandler = { phase, run: () => handler() };
       beforeCloseHandlers.add(entry);
       return () => {
         beforeCloseHandlers.delete(entry);

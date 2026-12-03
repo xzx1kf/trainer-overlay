@@ -19,6 +19,8 @@ class FakeTransport implements FecTransport {
   /** Reconnect fails while this is > 0, counting down. */
   failReconnects = 0;
   writeError: Error | undefined;
+  /** The next this-many writes fail, counting down. */
+  failNextWrites = 0;
   /** Writes stay pending until released, when set. */
   holdWrites = false;
   private readonly notifications = new Emitter<DataLike>();
@@ -42,6 +44,12 @@ class FakeTransport implements FecTransport {
   });
   write = vi.fn((bytes: Uint8Array) => {
     if (this.writeError) return Promise.reject(this.writeError);
+    if (this.failNextWrites > 0) {
+      this.failNextWrites--;
+      return Promise.reject(
+        new Error('NotSupportedError: GATT operation failed for unknown reason.'),
+      );
+    }
     this.writes.push(toHex(bytes));
     return this.holdWrites ? new Promise<void>(() => {}) : Promise.resolve();
   });
@@ -283,11 +291,11 @@ describe('FecTrainer: disconnecting', () => {
     expect(states.at(-1)).toBe('disconnected');
   });
 
-  it('still disconnects when the release write hangs', async () => {
+  it('still disconnects when the release write hangs, after trying twice', async () => {
     const { trainer, transport, log } = await connected({ releaseTimeoutMs: 500 });
     transport.holdWrites = true;
     const done = trainer.disconnect();
-    await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(500 + 150 + 500);
     await done;
     expect(transport.disconnect).toHaveBeenCalled();
     expect(log).toHaveBeenCalledWith(
@@ -298,8 +306,39 @@ describe('FecTrainer: disconnecting', () => {
   it('still disconnects when the release write fails', async () => {
     const { trainer, transport } = await connected();
     transport.writeError = new Error('gone');
-    await trainer.disconnect();
+    const done = trainer.disconnect();
+    await vi.advanceTimersByTimeAsync(150); // the retry's pause
+    await done;
+    expect(transport.write).toHaveBeenCalledTimes(2);
     expect(transport.disconnect).toHaveBeenCalled();
+  });
+
+  it('tries the release again when the first write fails (#43)', async () => {
+    const { trainer, transport, log } = await connected();
+    await trainer.setTargetPower(250);
+    transport.failNextWrites = 1;
+    const done = trainer.disconnect();
+    await vi.advanceTimersByTimeAsync(150);
+    await done;
+    expect(transport.writes).toEqual([ERG_250, RELEASE]);
+    expect(transport.calls.slice(-1)).toEqual(['disconnect']);
+    expect(log).toHaveBeenCalledWith(
+      'Releasing ERG failed (attempt 1), trying again: Error: NotSupportedError: GATT operation failed for unknown reason.',
+    );
+    expect(log).toHaveBeenCalledWith('Released ERG on attempt 2');
+  });
+
+  it('gives up after the configured attempts and still disconnects', async () => {
+    const { trainer, transport, log } = await connected({ releaseAttempts: 3 });
+    transport.failNextWrites = 3;
+    const done = trainer.disconnect();
+    await vi.advanceTimersByTimeAsync(2 * 150);
+    await done;
+    expect(transport.write).toHaveBeenCalledTimes(3);
+    expect(transport.disconnect).toHaveBeenCalled();
+    expect(log).toHaveBeenLastCalledWith(
+      'Could not release ERG before disconnecting: Error: NotSupportedError: GATT operation failed for unknown reason.',
+    );
   });
 
   it('forgets the target, so a later reconnect does not re-send it', async () => {

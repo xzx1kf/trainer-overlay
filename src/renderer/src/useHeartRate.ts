@@ -24,7 +24,9 @@ export function useHeartRate(): HeartRateStatus {
       if (next !== 'connected') setLatest(null);
     });
     const offReading = monitor.onReading(setLatest);
-    const offClose = window.api.lifecycle.onBeforeClose(() => monitor.disconnect());
+    // After the trainer is released (#43): disconnecting at the same time can
+    // make the trainer's release write fail.
+    const offClose = window.api.lifecycle.onBeforeClose(() => monitor.disconnect(), 'disconnect');
     return () => {
       offState();
       offReading();

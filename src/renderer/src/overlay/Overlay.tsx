@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { PowerTrace } from '../../../core';
+import { PowerTrace, RollingAverage, type PowerAverageSec } from '../../../core';
 import type { OverlayFrame, OverlayStatus } from '../../../preload/api';
 import { WorkoutGraph } from '../graph/WorkoutGraph';
-import { clock, describeErg } from '../rideFormat';
+import { describeErg } from '../rideFormat';
+import { MetricsPanel } from './MetricsPanel';
 import './overlay.css';
 
+interface Power {
+  instant: number | undefined;
+  /** 3 s rolling average. */
+  average: number | undefined;
+}
+
 /**
- * The always-on-top overlay window: the workout graph with live power, and a
- * one-line read-out (the full metrics panel comes in #15).
+ * The always-on-top overlay window: the workout graph with live power above
+ * the metrics panel. Without a ride, just the metrics.
  */
 export function Overlay() {
   const [frame, setFrame] = useState<OverlayFrame | null>(null);
@@ -16,10 +23,25 @@ export function Overlay() {
   const [trace] = useState(() => new PowerTrace());
   const [traceVersion, setTraceVersion] = useState(0);
   const rideId = useRef<number | null>(null);
+  const [averager] = useState(() => new RollingAverage(3000));
+  const [power, setPower] = useState<Power>({ instant: undefined, average: undefined });
+  const [averageSec, setAverageSec] = useState<PowerAverageSec>(3);
+
+  useEffect(() => {
+    void window.api.settings.get().then((s) => setAverageSec(s.powerAverageSec));
+    return window.api.settings.onChanged((s) => setAverageSec(s.powerAverageSec));
+  }, []);
 
   useEffect(
     () =>
       window.api.overlay.onFrame((next) => {
+        if (next.data) {
+          averager.add(next.data.timestamp, next.data.powerW);
+          setPower({ instant: next.data.powerW, average: averager.value() });
+        } else {
+          averager.clear();
+          setPower({ instant: undefined, average: undefined });
+        }
         const id = next.ride?.id ?? null;
         if (id !== rideId.current) {
           trace.clear(); // a new ride (or none): start a fresh trace
@@ -31,7 +53,7 @@ export function Overlay() {
         }
         setFrame(next);
       }),
-    [trace],
+    [trace, averager],
   );
   useEffect(() => {
     void window.api.overlay.getStatus().then(setStatus);
@@ -58,46 +80,34 @@ export function Overlay() {
           </button>
         </header>
       )}
-      <Body frame={frame} trace={trace} traceVersion={traceVersion} />
+      {frame ? (
+        <div className={frame.ride ? 'body with-graph' : 'body'}>
+          {frame.ride && <Graph ride={frame.ride} trace={trace} traceVersion={traceVersion} />}
+          <MetricsPanel
+            frame={frame}
+            powerW={averageSec > 0 ? power.average : power.instant}
+            powerLabel={averageSec > 0 ? `W · ${averageSec} s` : 'W'}
+          />
+        </div>
+      ) : (
+        <p className="waiting">Waiting for the main window…</p>
+      )}
     </div>
   );
 }
 
-function Body({
-  frame,
+function Graph({
+  ride,
   trace,
   traceVersion,
 }: {
-  frame: OverlayFrame | null;
+  ride: NonNullable<OverlayFrame['ride']>;
   trace: PowerTrace;
   traceVersion: number;
 }) {
-  if (!frame) return <p className="waiting">Waiting for the main window…</p>;
-
-  const power = frame.data ? `${frame.data.powerW}` : '--';
-  const ride = frame.ride;
-  if (!ride) {
-    return (
-      <div className="body">
-        <div className="big">
-          {power}
-          <small> W</small>
-        </div>
-        <div className="line">
-          {frame.trainer.name}: {frame.trainer.state}
-        </div>
-      </div>
-    );
-  }
-
   const erg = describeErg(ride.mode);
-  const target =
-    ride.mode.kind === 'erg' || (ride.mode.kind === 'paused' && ride.mode.watts !== null)
-      ? `${ride.mode.watts} W`
-      : '--';
-
   return (
-    <div className="body with-graph">
+    <div className="graph-wrap">
       <WorkoutGraph
         className="graph"
         workout={ride.workout}
@@ -106,15 +116,9 @@ function Body({
         trace={trace}
         traceVersion={traceVersion}
       />
-      <div className="line readout">
-        <span className="power">
-          {power} <small>/ {target}</small>
-        </span>
-        <span>{clock(ride.lapRemainingSec)}</span>
-        <span className={erg.off ? 'erg-off' : 'step'}>
-          {erg.off ? erg.short : (ride.stepLabel ?? ride.state)}
-        </span>
-      </div>
+      <span className={erg.off ? 'step-label erg-off' : 'step-label'}>
+        {erg.off ? erg.short : (ride.stepLabel ?? ride.state)}
+      </span>
     </div>
   );
 }

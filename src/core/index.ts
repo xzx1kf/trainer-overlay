@@ -10,3 +10,4 @@ export * from './player';
 export * from './erg';
 export * from './overlay';
 export * from './graph';
+export * from './metrics';

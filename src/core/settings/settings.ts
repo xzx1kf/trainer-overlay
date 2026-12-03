@@ -26,8 +26,16 @@ export interface Settings {
   overlayOpacity: number;
   /** Overlay window position and size; `null` = default placement. */
   overlayBounds: Rect | null;
+  /** Power shown in the overlay: averaged over this many seconds, or 0 for instant. */
+  powerAverageSec: PowerAverageSec;
   // Later: lthr (bpm) and maxHr (bpm) for heart-rate targets.
 }
+
+export const POWER_AVERAGE_OPTIONS = [0, 3] as const;
+export type PowerAverageSec = (typeof POWER_AVERAGE_OPTIONS)[number];
+
+const isPowerAverage = (v: unknown): v is PowerAverageSec =>
+  (POWER_AVERAGE_OPTIONS as readonly unknown[]).includes(v);
 
 /** The settings a user can change. */
 export type SettingsPatch = Partial<Omit<Settings, 'version'>>;
@@ -41,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   useSimulatedTrainer: false,
   overlayOpacity: OVERLAY_DEFAULT_OPACITY,
   overlayBounds: null,
+  powerAverageSec: 3,
 };
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -93,6 +102,10 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
         else errors[key] = result.error;
         break;
       }
+      case 'powerAverageSec':
+        if (isPowerAverage(value)) next.powerAverageSec = value;
+        else errors[key] = `powerAverageSec must be one of ${POWER_AVERAGE_OPTIONS.join(', ')}`;
+        break;
       case 'overlayBounds': {
         if (value === null) {
           next.overlayBounds = null;
@@ -129,5 +142,8 @@ export function parseStoredSettings(raw: unknown): Settings {
         : DEFAULT_SETTINGS.useSimulatedTrainer,
     overlayOpacity: opacity.ok ? opacity.value : DEFAULT_SETTINGS.overlayOpacity,
     overlayBounds: bounds.ok ? bounds.value : null,
+    powerAverageSec: isPowerAverage(stored['powerAverageSec'])
+      ? stored['powerAverageSec']
+      : DEFAULT_SETTINGS.powerAverageSec,
   };
 }

@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
-import { OVERLAY_OPACITY_MAX, OVERLAY_OPACITY_MIN } from '../../core';
+import { OVERLAY_OPACITY_MAX, OVERLAY_OPACITY_MIN, type PowerAverageSec } from '../../core';
 import type { OverlayStatus } from '../../preload/api';
 
 /** Show/hide the overlay window and set its opacity. */
-export function OverlayControls({ opacity }: { opacity: number }) {
+export function OverlayControls({
+  opacity,
+  powerAverageSec,
+}: {
+  opacity: number;
+  powerAverageSec: PowerAverageSec;
+}) {
   const [status, setStatus] = useState<OverlayStatus | null>(null);
 
   useEffect(() => {
@@ -38,6 +44,16 @@ export function OverlayControls({ opacity }: { opacity: number }) {
           Reset position
         </button>
       </div>
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={powerAverageSec > 0}
+          onChange={(e) =>
+            void window.api.settings.update({ powerAverageSec: e.target.checked ? 3 : 0 })
+          }
+        />
+        Show 3 s average power
+      </label>
       <p className="muted">
         Click-through: <strong>{status.clickThrough ? 'on' : 'off'}</strong>
         {shortcut

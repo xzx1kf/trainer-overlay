@@ -1,6 +1,7 @@
 import type { Workout } from '../../core';
 import { stepLabel } from './overlayFrame';
-import { clock, describeErg, describeTarget } from './rideFormat';
+import { formatDuration } from '../../core';
+import { describeErg, describeTarget } from './rideFormat';
 import type { RideControls } from './useRide';
 
 export function RidePanel({
@@ -38,11 +39,11 @@ export function RidePanel({
       <dl className="metrics">
         <div>
           <dt>Lap left</dt>
-          <dd>{clock(snapshot.lapRemainingSec)}</dd>
+          <dd>{formatDuration(snapshot.lapRemainingSec, 'up')}</dd>
         </div>
         <div>
           <dt>Elapsed</dt>
-          <dd>{clock(snapshot.elapsedSec)}</dd>
+          <dd>{formatDuration(snapshot.elapsedSec)}</dd>
         </div>
         <div>
           <dt>Target</dt>

@@ -13,3 +13,5 @@ export * from './graph';
 export * from './metrics';
 export * from './protocols/hr';
 export * from './sensors';
+export * from './fit';
+export * from './recording';

@@ -48,7 +48,16 @@ export const IpcChannel = {
   sendRideCommand: 'ride:send-command',
   /** Main -> main window: run a ride control (from the overlay or a global shortcut). */
   rideCommand: 'ride:command',
+  /** Renderer -> main: save a finished ride's .fit file to the rides folder. */
+  saveRide: 'rides:save',
+  /** Renderer -> main: copy a saved ride elsewhere via a save dialog. */
+  exportRide: 'rides:export',
+  /** Renderer -> main: show a saved ride in Explorer. */
+  showRideInFolder: 'rides:show-in-folder',
 } as const;
+
+/** Largest ride file we accept: a 10-hour ride at 1 Hz is well under 2 MB. */
+export const MAX_RIDE_FILE_BYTES = 20 * 1024 * 1024;
 
 /** Ride controls that can come from the overlay or a global shortcut. */
 export const RIDE_COMMANDS = ['togglePause', 'skipForward', 'skipBack'] as const;
@@ -170,6 +179,27 @@ export interface RideApi {
   onCommand(listener: (command: RideCommand) => void): () => void;
 }
 
+export interface RideFileInfo {
+  workoutName: string;
+  /** Ride start, Unix ms: the file is named after it. */
+  startMs: number;
+}
+
+export interface SavedRide {
+  /** Full path, for display and to pass back to export / show in folder. */
+  path: string;
+  fileName: string;
+}
+
+export interface RidesApi {
+  /** Save FIT bytes to the rides folder; main picks a safe, unique file name. */
+  save(bytes: Uint8Array, info: RideFileInfo): Promise<SavedRide>;
+  /** Copy a ride saved this session to a place the rider picks. `null` if cancelled. */
+  exportFile(path: string): Promise<string | null>;
+  /** Open Explorer with a ride saved this session selected. */
+  showInFolder(path: string): Promise<void>;
+}
+
 export interface TrainerOverlayApi {
   getAppInfo(): Promise<AppInfo>;
   settings: SettingsApi;
@@ -178,4 +208,5 @@ export interface TrainerOverlayApi {
   overlay: OverlayApi;
   workout: WorkoutApi;
   ride: RideApi;
+  rides: RidesApi;
 }

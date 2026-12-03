@@ -15,6 +15,7 @@ import { isOverlayPanel } from '../core';
 import { attachBluetoothPicker, registerBluetoothIpc } from './bluetooth-picker';
 import { guardWindowClose } from './close-guard';
 import { Overlays } from './overlay-window';
+import { RideFiles } from './ride-files';
 import { SettingsStore } from './settings-store';
 
 const PRELOAD = join(import.meta.dirname, '../preload/index.cjs');
@@ -86,7 +87,7 @@ function broadcast(channel: string, value: unknown): void {
   for (const win of BrowserWindow.getAllWindows()) win.webContents.send(channel, value);
 }
 
-function registerIpc(settings: SettingsStore, overlay: Overlays): void {
+function registerIpc(settings: SettingsStore, overlay: Overlays, rides: RideFiles): void {
   ipcMain.handle(IpcChannel.getAppInfo, (): AppInfo => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -136,6 +137,13 @@ function registerIpc(settings: SettingsStore, overlay: Overlays): void {
     if (isRideCommand(command)) sendRideCommand(command);
   });
 
+  // Ride files: main validates the bytes and picks the name and folder.
+  ipcMain.handle(IpcChannel.saveRide, (_event, bytes: unknown, info: unknown) =>
+    rides.save(bytes, info),
+  );
+  ipcMain.handle(IpcChannel.exportRide, (_event, path: unknown) => rides.exportFile(path));
+  ipcMain.handle(IpcChannel.showRideInFolder, (_event, path: unknown) => rides.showInFolder(path));
+
   // Live data is passed through untouched; the overlay only displays it.
   ipcMain.on(IpcChannel.publishOverlayFrame, (_event, frame: OverlayFrame) => {
     overlay.forward(frame);
@@ -155,7 +163,22 @@ void app.whenReady().then(async () => {
       }),
     broadcast: (status) => broadcast(IpcChannel.overlayStatus, status),
   });
-  registerIpc(settings, overlay);
+  const rides = new RideFiles({
+    dir: join(app.getPath('documents'), 'trainer-overlay', 'rides'),
+    chooseExportPath: async (defaultName) => {
+      const options = {
+        title: 'Export ride',
+        defaultPath: join(app.getPath('downloads'), defaultName),
+        filters: [{ name: 'FIT activity (.fit)', extensions: ['fit'] }],
+      };
+      const result = mainWindow
+        ? await dialog.showSaveDialog(mainWindow, options)
+        : await dialog.showSaveDialog(options);
+      return result.canceled ? undefined : result.filePath;
+    },
+    showItemInFolder: (path) => shell.showItemInFolder(path),
+  });
+  registerIpc(settings, overlay, rides);
   registerBluetoothIpc();
 
   overlay.setShortcut(

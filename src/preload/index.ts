@@ -7,6 +7,7 @@ import {
   type OverlayFrame,
   type OverlayStatus,
   type RideCommand,
+  type SavedRide,
   type TrainerOverlayApi,
   type WorkoutFile,
 } from './api';
@@ -81,6 +82,12 @@ const api: TrainerOverlayApi = {
   ride: {
     sendCommand: (command) => ipcRenderer.send(IpcChannel.sendRideCommand, command),
     onCommand: (listener) => subscribe<RideCommand>(IpcChannel.rideCommand, listener),
+  },
+  rides: {
+    save: (bytes, info) =>
+      ipcRenderer.invoke(IpcChannel.saveRide, bytes, info) as Promise<SavedRide>,
+    exportFile: (path) => ipcRenderer.invoke(IpcChannel.exportRide, path) as Promise<string | null>,
+    showInFolder: (path) => ipcRenderer.invoke(IpcChannel.showRideInFolder, path) as Promise<void>,
   },
 };
 

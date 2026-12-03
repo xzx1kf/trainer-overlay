@@ -15,6 +15,10 @@ export function Overlay({ panel }: { panel: OverlayPanel }) {
   const [status, setStatus] = useState<OverlayStatus | null>(null);
 
   useEffect(() => window.api.overlay.onFrame(setFrame), []);
+  // Each window gets its own title, so Windows (and tools) can tell them apart.
+  useEffect(() => {
+    document.title = `trainer-overlay: ${OVERLAY_PANEL_SPECS[panel].title}`;
+  }, [panel]);
   useEffect(() => {
     void window.api.overlay.getStatus().then(setStatus);
     return window.api.overlay.onStatus(setStatus);

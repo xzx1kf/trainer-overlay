@@ -21,24 +21,29 @@ export function describeTarget(target: InstantTarget | null): string {
   }
 }
 
-/** What the trainer is doing, in words; `off` marks ERG as released. */
-export function describeErg(mode: ErgMode): { text: string; off: boolean } {
+/**
+ * What the trainer is doing, in words. `short` fits the overlay's one-line
+ * read-out; `off` marks ERG as released.
+ */
+export function describeErg(mode: ErgMode): { text: string; short: string; off: boolean } {
   switch (mode.kind) {
     case 'idle':
-      return { text: '–', off: false };
+      return { text: '–', short: '–', off: false };
     case 'erg':
-      return { text: `ERG ${mode.watts} W`, off: false };
+      return { text: `ERG ${mode.watts} W`, short: `ERG ${mode.watts} W`, off: false };
     case 'paused':
       return mode.watts === null
-        ? { text: 'Paused · trainer unchanged', off: false }
-        : { text: `Paused · ERG ${mode.watts} W`, off: false };
+        ? { text: 'Paused · trainer unchanged', short: 'Paused', off: false }
+        : { text: `Paused · ERG ${mode.watts} W`, short: 'Paused', off: false };
     case 'released': {
-      const why = {
-        heartRate: 'heart-rate step, ride to the target',
-        free: 'free ride',
-        finished: 'workout finished',
-      }[mode.reason];
-      return { text: `ERG off: ${why}`, off: true };
+      const [long, short] = (
+        {
+          heartRate: ['heart-rate step, ride to the target', 'ERG off · HR'],
+          free: ['free ride', 'ERG off · free'],
+          finished: ['workout finished', 'Finished'],
+        } as const
+      )[mode.reason];
+      return { text: `ERG off: ${long}`, short, off: true };
     }
   }
 }

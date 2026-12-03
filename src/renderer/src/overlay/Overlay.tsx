@@ -1,17 +1,38 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { PowerTrace } from '../../../core';
 import type { OverlayFrame, OverlayStatus } from '../../../preload/api';
+import { WorkoutGraph } from '../graph/WorkoutGraph';
 import { clock, describeErg } from '../rideFormat';
 import './overlay.css';
 
 /**
- * The always-on-top overlay window. A simple read-out for now: the graph
- * (#14) and the full metrics panel (#15) replace the body.
+ * The always-on-top overlay window: the workout graph with live power, and a
+ * one-line read-out (the full metrics panel comes in #15).
  */
 export function Overlay() {
   const [frame, setFrame] = useState<OverlayFrame | null>(null);
   const [status, setStatus] = useState<OverlayStatus | null>(null);
+  // Live power against workout position, recorded from incoming frames.
+  const [trace] = useState(() => new PowerTrace());
+  const [traceVersion, setTraceVersion] = useState(0);
+  const rideId = useRef<number | null>(null);
 
-  useEffect(() => window.api.overlay.onFrame(setFrame), []);
+  useEffect(
+    () =>
+      window.api.overlay.onFrame((next) => {
+        const id = next.ride?.id ?? null;
+        if (id !== rideId.current) {
+          trace.clear(); // a new ride (or none): start a fresh trace
+          rideId.current = id;
+        }
+        if (next.ride?.state === 'running' && next.data) {
+          trace.add(next.ride.positionSec, next.data.powerW);
+          setTraceVersion((v) => v + 1);
+        }
+        setFrame(next);
+      }),
+    [trace],
+  );
   useEffect(() => {
     void window.api.overlay.getStatus().then(setStatus);
     return window.api.overlay.onStatus(setStatus);
@@ -37,12 +58,20 @@ export function Overlay() {
           </button>
         </header>
       )}
-      <Body frame={frame} />
+      <Body frame={frame} trace={trace} traceVersion={traceVersion} />
     </div>
   );
 }
 
-function Body({ frame }: { frame: OverlayFrame | null }) {
+function Body({
+  frame,
+  trace,
+  traceVersion,
+}: {
+  frame: OverlayFrame | null;
+  trace: PowerTrace;
+  traceVersion: number;
+}) {
   if (!frame) return <p className="waiting">Waiting for the main window…</p>;
 
   const power = frame.data ? `${frame.data.powerW}` : '--';
@@ -68,17 +97,24 @@ function Body({ frame }: { frame: OverlayFrame | null }) {
       : '--';
 
   return (
-    <div className="body">
-      <div className="big">
-        {power}
-        <small> W</small>
-        <span className="target"> / {target}</span>
+    <div className="body with-graph">
+      <WorkoutGraph
+        className="graph"
+        workout={ride.workout}
+        ftp={ride.ftp}
+        positionSec={ride.positionSec}
+        trace={trace}
+        traceVersion={traceVersion}
+      />
+      <div className="line readout">
+        <span className="power">
+          {power} <small>/ {target}</small>
+        </span>
+        <span>{clock(ride.lapRemainingSec)}</span>
+        <span className={erg.off ? 'erg-off' : 'step'}>
+          {erg.off ? erg.short : (ride.stepLabel ?? ride.state)}
+        </span>
       </div>
-      <div className="line">
-        <span>{clock(ride.lapRemainingSec)} left</span>
-        <span className="step">{ride.stepLabel ?? ride.state}</span>
-      </div>
-      <div className={erg.off ? 'line erg-off' : 'line'}>{erg.text}</div>
     </div>
   );
 }

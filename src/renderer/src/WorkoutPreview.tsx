@@ -1,3 +1,4 @@
+import { WorkoutGraph } from './graph/WorkoutGraph';
 import { toWatts, totalDuration, type Target, type Workout } from '../../core';
 
 function formatDuration(sec: number): string {
@@ -31,6 +32,7 @@ export function WorkoutPreview({ workout, ftp }: { workout: Workout; ftp: number
       <h2>
         {workout.name} <span className="muted">· {formatDuration(totalDuration(workout))}</span>
       </h2>
+      <WorkoutGraph className="preview-graph" workout={workout} ftp={ftp} />
       <table className="steps">
         <tbody>
           {workout.steps.map((step, i) => (

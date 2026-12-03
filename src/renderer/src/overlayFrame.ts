@@ -15,6 +15,7 @@ export function buildOverlayFrame(
   state: ConnectionState,
   latest: TrainerData | null,
   workout: Workout,
+  ftp: number,
   ride: RideView | null,
 ): OverlayFrame {
   return {
@@ -25,10 +26,14 @@ export function buildOverlayFrame(
       ...(latest.heartRateBpm !== undefined ? { heartRateBpm: latest.heartRateBpm } : {}),
     },
     ride: ride && {
+      id: ride.id,
+      workout,
+      ftp,
       workoutName: workout.name,
       state: ride.snapshot.state,
       stepLabel: stepLabel(ride.snapshot, workout),
       elapsedSec: ride.snapshot.elapsedSec,
+      positionSec: ride.snapshot.positionSec,
       lapElapsedSec: ride.snapshot.lapElapsedSec,
       lapRemainingSec: ride.snapshot.lapRemainingSec,
       target: ride.snapshot.target,

@@ -10,6 +10,7 @@ import type {
   Settings,
   SettingsPatch,
   SettingsUpdate,
+  Workout,
 } from '../core';
 
 /** Explicit IPC channel names. Main registers handlers only for these. */
@@ -93,10 +94,17 @@ export interface OverlayFrame {
   data: { powerW: number; cadenceRpm?: number; heartRateBpm?: number } | null;
   /** The workout being ridden, or `null` when no ride is active. */
   ride: {
+    /** Changes when a new ride starts. */
+    id: number;
+    workout: Workout;
+    /** FTP the ride uses, to turn watts into FTP fractions. */
+    ftp: number;
     workoutName: string;
     state: PlayerState;
     stepLabel: string | null;
     elapsedSec: number;
+    /** Position in the workout timeline (differs from elapsed after skips). */
+    positionSec: number;
     lapElapsedSec: number;
     lapRemainingSec: number;
     target: InstantTarget | null;

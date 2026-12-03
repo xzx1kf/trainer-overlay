@@ -1,0 +1,255 @@
+/**
+ * A recorded ride as a FIT activity file (what Garmin devices write, and
+ * what intervals.icu, Strava and Garmin Connect import).
+ *
+ * Messages are written in time order, as a device would: timer events and
+ * one `record` per second, each `lap` when it ends, then `session` and
+ * `activity`. Field numbers are from Garmin's FIT profile; tests decode the
+ * output with Garmin's own SDK to prove it.
+ */
+import { FitType, FitWriter, toFitTime, type FitField, type FitValue } from '../fit/fit-writer';
+import type { RecordedLap, RideRecording, RideSample } from './ride-recorder';
+
+/** Global message numbers. */
+const Mesg = { fileId: 0, session: 18, lap: 19, record: 20, event: 21, activity: 34 } as const;
+/** Local message numbers (one definition each). */
+const Local = { fileId: 0, event: 1, record: 2, lap: 3, session: 4, activity: 5 } as const;
+
+const Enum = {
+  fileTypeActivity: 4,
+  manufacturerDevelopment: 255,
+  eventTimer: 0,
+  eventLap: 9,
+  eventActivity: 26,
+  eventTypeStart: 0,
+  eventTypeStop: 1,
+  eventTypeStopAll: 4,
+  sportCycling: 2,
+  subSportIndoorCycling: 6,
+  lapTriggerManual: 0,
+  sessionTriggerActivityEnd: 0,
+  activityTypeManual: 0,
+} as const;
+
+const TIMESTAMP = 253;
+const MESSAGE_INDEX = 254;
+
+const f = (num: number, type: FitField['type']): FitField => ({ num, type });
+
+const FIELDS = {
+  fileId: [
+    f(0, FitType.enum), // type
+    f(1, FitType.uint16), // manufacturer
+    f(2, FitType.uint16), // product
+    f(3, FitType.uint32z), // serial_number
+    f(4, FitType.uint32), // time_created
+  ],
+  event: [
+    f(TIMESTAMP, FitType.uint32),
+    f(0, FitType.enum), // event
+    f(1, FitType.enum), // event_type
+  ],
+  record: [
+    f(TIMESTAMP, FitType.uint32),
+    f(3, FitType.uint8), // heart_rate (bpm)
+    f(4, FitType.uint8), // cadence (rpm)
+    f(7, FitType.uint16), // power (W)
+  ],
+  // lap and session share their stats layout below.
+  lap: [
+    f(MESSAGE_INDEX, FitType.uint16),
+    f(TIMESTAMP, FitType.uint32),
+    f(0, FitType.enum), // event
+    f(1, FitType.enum), // event_type
+    f(2, FitType.uint32), // start_time
+    f(7, FitType.uint32), // total_elapsed_time (ms)
+    f(8, FitType.uint32), // total_timer_time (ms)
+    f(15, FitType.uint8), // avg_heart_rate
+    f(16, FitType.uint8), // max_heart_rate
+    f(17, FitType.uint8), // avg_cadence
+    f(18, FitType.uint8), // max_cadence
+    f(19, FitType.uint16), // avg_power
+    f(20, FitType.uint16), // max_power
+    f(24, FitType.enum), // lap_trigger
+    f(25, FitType.enum), // sport
+    f(39, FitType.enum), // sub_sport
+  ],
+  session: [
+    f(MESSAGE_INDEX, FitType.uint16),
+    f(TIMESTAMP, FitType.uint32),
+    f(0, FitType.enum), // event
+    f(1, FitType.enum), // event_type
+    f(2, FitType.uint32), // start_time
+    f(5, FitType.enum), // sport
+    f(6, FitType.enum), // sub_sport
+    f(7, FitType.uint32), // total_elapsed_time (ms)
+    f(8, FitType.uint32), // total_timer_time (ms)
+    f(16, FitType.uint8), // avg_heart_rate
+    f(17, FitType.uint8), // max_heart_rate
+    f(18, FitType.uint8), // avg_cadence
+    f(19, FitType.uint8), // max_cadence
+    f(20, FitType.uint16), // avg_power
+    f(21, FitType.uint16), // max_power
+    f(25, FitType.uint16), // first_lap_index
+    f(26, FitType.uint16), // num_laps
+    f(28, FitType.enum), // trigger
+  ],
+  activity: [
+    f(TIMESTAMP, FitType.uint32),
+    f(0, FitType.uint32), // total_timer_time (ms)
+    f(1, FitType.uint16), // num_sessions
+    f(2, FitType.enum), // type
+    f(3, FitType.enum), // event
+    f(4, FitType.enum), // event_type
+    f(5, FitType.uint32), // local_timestamp
+  ],
+} as const;
+
+/** Average and maximum of each metric; `undefined` when no sample had it. */
+export interface Stats {
+  avgPower: number | undefined;
+  maxPower: number | undefined;
+  avgHr: number | undefined;
+  maxHr: number | undefined;
+  avgCadence: number | undefined;
+  maxCadence: number | undefined;
+}
+
+/** Average and maximum of each metric over the samples that have it. */
+export function sampleStats(samples: readonly RideSample[]): Stats {
+  const of = (pick: (s: RideSample) => number | undefined) => {
+    const values = samples.map(pick).filter((v): v is number => v !== undefined);
+    if (values.length === 0) return { avg: undefined, max: undefined };
+    return {
+      avg: Math.round(values.reduce((a, b) => a + b, 0) / values.length),
+      max: Math.max(...values),
+    };
+  };
+  const power = of((s) => s.powerW);
+  const hr = of((s) => s.heartRateBpm);
+  const cadence = of((s) => s.cadenceRpm);
+  return {
+    avgPower: power.avg,
+    maxPower: power.max,
+    avgHr: hr.avg,
+    maxHr: hr.max,
+    avgCadence: cadence.avg,
+    maxCadence: cadence.max,
+  };
+}
+
+export interface ActivityFitOptions {
+  /** Minutes east of UTC for the activity's local time (e.g. `-new Date().getTimezoneOffset()`). */
+  utcOffsetMinutes?: number;
+}
+
+/** Encode a finished recording as a FIT activity file. */
+export function encodeActivityFit(
+  ride: RideRecording,
+  options: ActivityFitOptions = {},
+): Uint8Array {
+  const w = new FitWriter();
+  for (const [name, local] of Object.entries(Local) as [keyof typeof Local, number][]) {
+    w.define(local, Mesg[name], FIELDS[name]);
+  }
+
+  w.write(Local.fileId, [
+    Enum.fileTypeActivity,
+    Enum.manufacturerDevelopment,
+    0,
+    // Derived from the start time: a stable, non-zero "serial" per file.
+    (Math.floor(ride.startMs / 1000) % 0xfffffffe) + 1,
+    toFitTime(ride.startMs),
+  ]);
+
+  // Everything that happens during the ride, in time order. At equal times:
+  // a lap ends before the next record, and the timer starts before records.
+  type Item =
+    | { t: number; order: number; kind: 'event'; type: 'start' | 'stop' }
+    | { t: number; order: number; kind: 'record'; sample: RideSample }
+    | { t: number; order: number; kind: 'lap'; lap: RecordedLap; index: number };
+  const items: Item[] = [
+    ...ride.events.map((e): Item => ({
+      t: e.timeMs,
+      order: e.type === 'start' ? 0 : 3,
+      kind: 'event',
+      type: e.type,
+    })),
+    ...ride.samples.map((s): Item => ({ t: s.timeMs, order: 2, kind: 'record', sample: s })),
+    ...ride.laps.map((lap, index): Item => ({ t: lap.endMs, order: 1, kind: 'lap', lap, index })),
+  ];
+  items.sort((a, b) => a.t - b.t || a.order - b.order);
+
+  for (const item of items) {
+    const time = toFitTime(item.t);
+    if (item.kind === 'event') {
+      w.write(Local.event, [
+        time,
+        Enum.eventTimer,
+        item.type === 'start' ? Enum.eventTypeStart : Enum.eventTypeStopAll,
+      ]);
+    } else if (item.kind === 'record') {
+      const s = item.sample;
+      w.write(Local.record, [time, s.heartRateBpm, s.cadenceRpm, s.powerW]);
+    } else {
+      const { lap, index } = item;
+      const stats = sampleStats(
+        ride.samples.filter((s) => s.timeMs >= lap.startMs && s.timeMs < lap.endMs),
+      );
+      w.write(Local.lap, [
+        index,
+        time,
+        Enum.eventLap,
+        Enum.eventTypeStop,
+        toFitTime(lap.startMs),
+        lap.endMs - lap.startMs,
+        lap.timerMs,
+        ...statValues(stats),
+        Enum.lapTriggerManual,
+        Enum.sportCycling,
+        Enum.subSportIndoorCycling,
+      ]);
+    }
+  }
+
+  const end = toFitTime(ride.endMs);
+  const total = sampleStats(ride.samples);
+  w.write(Local.session, [
+    0,
+    end,
+    Enum.eventLap,
+    Enum.eventTypeStop,
+    toFitTime(ride.startMs),
+    Enum.sportCycling,
+    Enum.subSportIndoorCycling,
+    ride.endMs - ride.startMs,
+    ride.timerMs,
+    total.avgHr,
+    total.maxHr,
+    total.avgCadence,
+    total.maxCadence,
+    total.avgPower,
+    total.maxPower,
+    0,
+    ride.laps.length,
+    Enum.sessionTriggerActivityEnd,
+  ]);
+
+  const offsetSec = Math.round((options.utcOffsetMinutes ?? 0) * 60);
+  w.write(Local.activity, [
+    end,
+    ride.timerMs,
+    1,
+    Enum.activityTypeManual,
+    Enum.eventActivity,
+    Enum.eventTypeStop,
+    end + offsetSec,
+  ]);
+
+  return w.finish();
+}
+
+/** HR, cadence, power avg/max in the order the lap layout lists them. */
+function statValues(s: Stats): FitValue[] {
+  return [s.avgHr, s.maxHr, s.avgCadence, s.maxCadence, s.avgPower, s.maxPower];
+}

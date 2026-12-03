@@ -48,7 +48,7 @@ export function TrainerPanel({
     heartRate,
     Math.max(trainerLatest?.timestamp ?? 0, heartRate?.timestamp ?? 0),
   );
-  const ride = useRide(trainer, ftp);
+  const ride = useRide(trainer, ftp, latest);
   const riding = ride.view?.snapshot.state === 'running' || ride.view?.snapshot.state === 'paused';
   const [overlayStatus, setOverlayStatus] = useState<OverlayStatus | null>(null);
 

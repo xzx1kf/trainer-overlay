@@ -2,7 +2,31 @@ import { formatDuration, type Workout } from '../../core';
 import type { RideCommand } from '../../preload/api';
 import { stepLabel } from './overlayFrame';
 import { describeErg, describeTarget } from './rideFormat';
-import type { RideControls } from './useRide';
+import type { RideControls, RideSaveStatus } from './useRide';
+
+/** Where the last ride's .fit file went, with ways to get at it. */
+function RideFileStatus({ ride }: { ride: RideControls }) {
+  const save: RideSaveStatus | null = ride.lastSave;
+  if (!save) return null;
+  switch (save.status) {
+    case 'saving':
+      return <p className="muted">Saving the ride…</p>;
+    case 'empty':
+      return <p className="muted">Nothing was recorded, so no file was saved.</p>;
+    case 'failed':
+      return <p className="error">Could not save the ride: {save.error}</p>;
+    case 'saved':
+      return (
+        <div className="row ride-file">
+          <span className="muted">
+            Saved <strong>{save.file.fileName}</strong>
+          </span>
+          <button onClick={ride.exportLast}>Export .fit…</button>
+          <button onClick={ride.showLastInFolder}>Show in folder</button>
+        </div>
+      );
+  }
+}
 
 const SHORTCUT_LABELS: Record<RideCommand, string> = {
   togglePause: 'pause/resume',
@@ -35,6 +59,7 @@ export function RidePanel({
         </button>
         {!workout && <p className="muted">Open a workout above first.</p>}
         {workout && !connected && <p className="muted">Connect the trainer first.</p>}
+        <RideFileStatus ride={ride} />
       </div>
     );
   }
@@ -77,6 +102,7 @@ export function RidePanel({
         <button onClick={ride.stop}>{active ? 'End ride' : 'Close'}</button>
       </div>
       {error && <p className="error">Trainer: {error}</p>}
+      {snapshot.state === 'finished' && <RideFileStatus ride={ride} />}
       {active && shortcuts && (
         <p className="muted">
           Shortcuts (work over a fullscreen video):{' '}

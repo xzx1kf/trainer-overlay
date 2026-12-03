@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  encodeActivityFit,
   ErgController,
+  RideRecorder,
   WorkoutPlayer,
   type ErgMode,
+  type LiveData,
   type PlayerSnapshot,
   type Trainer,
   type Workout,
 } from '../../core';
-import type { RideCommand } from '../../preload/api';
+import type { RideCommand, SavedRide } from '../../preload/api';
 
 /** How often the player is ticked and the view refreshed. */
 const TICK_MS = 250;
@@ -18,7 +21,19 @@ interface Ride {
   trainer: Trainer;
   player: WorkoutPlayer;
   erg: ErgController;
+  /** Records the ride for the .fit file (#37). */
+  recorder: RideRecorder;
+  /** Set once saving has begun, so a ride is saved exactly once. */
+  saving?: Promise<void>;
 }
+
+/** What happened to the last ride's file. */
+export type RideSaveStatus =
+  | { status: 'saving' }
+  | { status: 'saved'; file: SavedRide }
+  | { status: 'failed'; error: string }
+  /** Ended before anything was recorded: no file. */
+  | { status: 'empty' };
 
 export interface RideView {
   id: number;
@@ -40,8 +55,14 @@ export interface RideControls {
   togglePause(): void;
   skipForward(): void;
   skipBack(): void;
-  /** End the ride and release ERG. */
+  /** End the ride (saving its file) and release ERG. */
   stop(): void;
+  /** The last ride's file: saving, saved, or failed. `null` before any ride ended. */
+  lastSave: RideSaveStatus | null;
+  /** Copy the last ride's file somewhere (save dialog). */
+  exportLast(): void;
+  /** Show the last ride's file in Explorer. */
+  showLastInFolder(): void;
 }
 
 let nextRideId = 1;
@@ -78,31 +99,89 @@ function runCommand(player: WorkoutPlayer, command: RideCommand): void {
   }
 }
 
+/** Feed the recorder the ride's current state and the latest live data. */
+function record(ride: Ride, live: LiveData | null): void {
+  const snapshot = ride.player.snapshot();
+  const mode = ride.erg.mode;
+  ride.recorder.update({
+    wallTimeMs: Date.now(),
+    state: snapshot.state,
+    stepIndex: snapshot.stepIndex,
+    data: live,
+    ...(mode.kind === 'erg' ? { targetPowerW: mode.watts } : {}),
+  });
+}
+
+/**
+ * End the recording and save it as a .fit file, once per ride. Resolves when
+ * the file is written (or saving failed), so closing the window can wait for it.
+ */
+function finishAndSave(ride: Ride, onStatus: (status: RideSaveStatus) => void): Promise<void> {
+  ride.saving ??= (async () => {
+    const recording = ride.recorder.finish(Date.now());
+    if (!recording || recording.samples.length === 0) {
+      onStatus({ status: 'empty' });
+      return;
+    }
+    onStatus({ status: 'saving' });
+    try {
+      const bytes = encodeActivityFit(recording, {
+        utcOffsetMinutes: -new Date(recording.startMs).getTimezoneOffset(),
+      });
+      const file = await window.api.rides.save(bytes, {
+        workoutName: recording.workoutName,
+        startMs: recording.startMs,
+      });
+      onStatus({ status: 'saved', file });
+    } catch (e) {
+      onStatus({ status: 'failed', error: e instanceof Error ? e.message : String(e) });
+    }
+  })();
+  return ride.saving;
+}
+
 /**
  * Ride a workout on a trainer: a {@link WorkoutPlayer} ticked every 250 ms
  * and an {@link ErgController} keeping the trainer at its target. A ride
  * belongs to one trainer; switching trainer ends it. Ride controls from the
  * overlay and the global shortcuts arrive via `window.api.ride.onCommand`.
  */
-export function useRide(trainer: Trainer, ftp: number): RideControls {
+export function useRide(trainer: Trainer, ftp: number, live: LiveData | null): RideControls {
   const [ride, setRide] = useState<Ride | null>(null);
   const [tracked, setTracked] = useState<Tracked | null>(null);
+  const [lastSave, setLastSave] = useState<RideSaveStatus | null>(null);
   const current = ride?.trainer === trainer ? ride : null;
+  // The tick reads the latest live data from here rather than re-subscribing on every sample.
+  const liveRef = useRef(live);
+  useEffect(() => {
+    liveRef.current = live;
+  }, [live]);
 
   useEffect(() => {
     if (!current) return;
     const { player, erg } = current;
     const refresh = (change: Partial<RideView> = {}) =>
       setTracked((t) => ({ ...viewOf(current, t?.ride === current ? t.error : null), ...change }));
+    const step = () => {
+      record(current, liveRef.current);
+      if (player.state === 'finished') void finishAndSave(current, setLastSave);
+    };
     const offMode = erg.onModeChange(() => refresh());
-    const offState = player.onStateChange(() => refresh());
+    const offState = player.onStateChange(() => {
+      step();
+      refresh();
+    });
     const offError = erg.onError((e) => refresh({ error: e.message }));
     const offCommand = window.api.ride.onCommand((command) => {
       runCommand(player, command);
+      step();
       refresh();
     });
+    // Closing the app mid-ride: save what was ridden before the window goes.
+    const offClose = window.api.lifecycle.onBeforeClose(() => finishAndSave(current, setLastSave));
     const timer = setInterval(() => {
       player.tick();
+      step();
       refresh();
     }, TICK_MS);
     return () => {
@@ -111,6 +190,7 @@ export function useRide(trainer: Trainer, ftp: number): RideControls {
       offState();
       offError();
       offCommand();
+      offClose();
       erg.dispose();
     };
   }, [current]);
@@ -121,38 +201,51 @@ export function useRide(trainer: Trainer, ftp: number): RideControls {
 
   const view = current && tracked?.ride === current ? tracked : null;
 
-  /** Run a ride control and show its effect straight away. */
-  const control = (command: RideCommand) => () => {
+  /** Run a ride control and show its effect straight away (called from event handlers). */
+  function control(command: RideCommand): void {
     if (!current) return;
     runCommand(current.player, command);
+    record(current, liveRef.current);
     setTracked(viewOf(current, view?.error ?? null));
-  };
+  }
+
+  const savedPath = lastSave?.status === 'saved' ? lastSave.file.path : null;
 
   return {
     view,
     start(workout) {
       const player = new WorkoutPlayer(workout);
       const erg = new ErgController({ player, trainer, ftp });
-      const next = { id: nextRideId++, trainer, player, erg };
+      const recorder = new RideRecorder(workout.name);
+      const next: Ride = { id: nextRideId++, trainer, player, erg, recorder };
       setRide(next);
       player.start();
+      record(next, liveRef.current);
       setTracked(viewOf(next, null));
     },
     pause: () => {
-      if (current?.player.state === 'running') control('togglePause')();
+      if (current?.player.state === 'running') control('togglePause');
     },
     resume: () => {
-      if (current?.player.state === 'paused') control('togglePause')();
+      if (current?.player.state === 'paused') control('togglePause');
     },
-    togglePause: control('togglePause'),
-    skipForward: control('skipForward'),
-    skipBack: control('skipBack'),
+    togglePause: () => control('togglePause'),
+    skipForward: () => control('skipForward'),
+    skipBack: () => control('skipBack'),
     stop() {
       if (!current) return;
+      void finishAndSave(current, setLastSave);
       current.erg.dispose();
       setRide(null);
       setTracked(null);
       if (trainer.state === 'connected') void trainer.setTargetPower(null).catch(() => {});
+    },
+    lastSave,
+    exportLast() {
+      if (savedPath) void window.api.rides.exportFile(savedPath).catch(() => {});
+    },
+    showLastInFolder() {
+      if (savedPath) void window.api.rides.showInFolder(savedPath).catch(() => {});
     },
   };
 }

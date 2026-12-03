@@ -102,3 +102,7 @@ body {
 .picker li + li {
   margin-top: 0.25rem;
 }
+
+.ride .erg-off {
+  color: #fbbf24;
+}

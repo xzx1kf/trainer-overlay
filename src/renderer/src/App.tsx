@@ -20,7 +20,7 @@ export function App() {
       {settings && (
         <>
           <FtpForm ftp={settings.ftp} />
-          <TrainerPanel useSimulatedTrainer={settings.useSimulatedTrainer} />
+          <TrainerPanel useSimulatedTrainer={settings.useSimulatedTrainer} ftp={settings.ftp} />
           <WorkoutPreview workout={sampleWorkout} ftp={settings.ftp} />
         </>
       )}

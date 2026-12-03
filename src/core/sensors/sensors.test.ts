@@ -100,8 +100,74 @@ describe('HeartRateMonitor', () => {
     const { monitor, transport, readings, setClock } = setup();
     await monitor.connect();
     setClock(1234);
-    transport.notify('16 8c 00 04'); // 140 bpm, contact, one RR
+    transport.notify('06 8c'); // 140 bpm, contact detected, no RR intervals
     expect(readings).toEqual([{ timestamp: 1234, bpm: 140 }]);
+  });
+
+  describe('contact from RR intervals (straps without contact flags, like the H10)', () => {
+    // 0x0400 = 1024/1024 s = 1000 ms: a believable beat. 0x1dcc ≈ 7.4 s: off-skin noise.
+    const BEAT = '10 3c 00 04';
+    const NO_BEAT = '00 3c';
+    const NOISE = '10 3c cc 1d';
+
+    async function strap() {
+      const s = setup();
+      await s.monitor.connect();
+      const at = (sec: number, hex: string) => {
+        s.setClock(sec * 1000);
+        s.transport.notify(hex);
+      };
+      return { ...s, at, bpm: () => s.readings.at(-1)?.bpm };
+    }
+
+    it('needs two recent beats before it trusts the bpm', async () => {
+      const { at, bpm } = await strap();
+      at(0, BEAT);
+      expect(bpm()).toBeNull();
+      at(1, BEAT);
+      expect(bpm()).toBe(60);
+      at(2, NO_BEAT); // a second without a beat is normal at low HR
+      expect(bpm()).toBe(60);
+    });
+
+    it('stops trusting the bpm once beats stop, though the strap repeats it', async () => {
+      const { at, bpm } = await strap();
+      at(0, BEAT);
+      at(1, BEAT);
+      at(5, NO_BEAT); // both beats still within 5 s
+      expect(bpm()).toBe(60);
+      at(6, NO_BEAT); // the beat at 0 s has expired: only one left
+      expect(bpm()).toBeNull();
+    });
+
+    it('is not fooled by a single stray beat or by implausible intervals', async () => {
+      const { at, bpm } = await strap();
+      at(0, BEAT);
+      at(1, BEAT);
+      at(10, NOISE);
+      at(11, BEAT);
+      at(12, NO_BEAT);
+      expect(bpm()).toBeNull();
+      at(13, BEAT);
+      expect(bpm()).toBe(60);
+    });
+
+    it('starts afresh after a reconnect', async () => {
+      const { at, bpm, transport } = await strap();
+      at(0, BEAT);
+      at(1, BEAT);
+      transport.drop();
+      await vi.advanceTimersByTimeAsync(100);
+      at(2, BEAT);
+      expect(bpm()).toBeNull();
+    });
+
+    it('leaves straps that never send RR intervals alone', async () => {
+      const { at, bpm } = await strap();
+      at(0, '00 50');
+      at(30, '00 50');
+      expect(bpm()).toBe(80);
+    });
   });
 
   it('reports no reading without skin contact or at 0 bpm', async () => {

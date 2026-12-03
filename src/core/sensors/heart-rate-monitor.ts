@@ -32,14 +32,30 @@ export interface HeartRateMonitorOptions {
   reconnectDelaysMs?: readonly number[];
   /** Give up after this many failed attempts. Default 30 (about 5 minutes). */
   maxReconnectAttempts?: number;
+  /**
+   * For straps that send RR (beat-to-beat) intervals: no contact unless at
+   * least two notifications in this window carried a believable interval.
+   * Default 5000 ms. See {@link HeartRateMonitor} for why.
+   */
+  contactWindowMs?: number;
   now?: () => number;
   log?: (message: string) => void;
 }
 
+/** RR intervals a human heart can produce (24–240 bpm). Off-skin noise falls outside. */
+const PLAUSIBLE_RR_MS = { min: 250, max: 2500 } as const;
+
 /**
  * A heart-rate strap over any {@link HeartRateTransport}. Reconnects by itself
- * after a dropout (a strap goes quiet when it loses skin contact for a while,
- * or the rider walks out of range).
+ * after a dropout (the rider walks out of range, Bluetooth is toggled).
+ *
+ * Contact: many straps (the Polar H10 included) never set the sensor-contact
+ * flags. Taken off, an H10 keeps repeating its last bpm for ~25 s before
+ * sending 0, but stops sending believable RR intervals at once (see
+ * tests/fixtures/ble/polar-h10-contact-loss.json). So once a strap has sent
+ * RR intervals, a reading counts only while at least two recent
+ * notifications carried a believable one: a single stray off-skin beat
+ * doesn't bring a stale value back.
  */
 export class HeartRateMonitor {
   private currentState: ConnectionState = 'disconnected';
@@ -48,6 +64,7 @@ export class HeartRateMonitor {
 
   private readonly reconnectDelaysMs: readonly number[];
   private readonly maxReconnectAttempts: number;
+  private readonly contactWindowMs: number;
   private readonly now: () => number;
   private readonly log: (message: string) => void;
 
@@ -55,6 +72,10 @@ export class HeartRateMonitor {
   private reconnectAttempt = 0;
   /** Bumped by disconnect() so stale reconnect attempts stop. */
   private session = 0;
+  /** Times of recent notifications that carried a believable RR interval. */
+  private recentBeats: number[] = [];
+  /** Whether this connection's strap sends RR intervals at all. */
+  private sendsRr = false;
 
   constructor(
     private readonly transport: HeartRateTransport,
@@ -62,6 +83,7 @@ export class HeartRateMonitor {
   ) {
     this.reconnectDelaysMs = options.reconnectDelaysMs ?? [1000, 2000, 5000, 10_000];
     this.maxReconnectAttempts = options.maxReconnectAttempts ?? 30;
+    this.contactWindowMs = options.contactWindowMs ?? 5000;
     this.now = options.now ?? (() => performance.now());
     this.log = options.log ?? ((message) => console.warn(`[heart rate] ${message}`));
 
@@ -80,6 +102,7 @@ export class HeartRateMonitor {
   async connect(): Promise<void> {
     if (this.currentState !== 'disconnected') return;
     const session = ++this.session;
+    this.resetContact();
     this.setState('connecting');
     try {
       await this.transport.connect();
@@ -116,10 +139,28 @@ export class HeartRateMonitor {
       this.log(`Ignored heart rate notification: ${result.error}`);
       return;
     }
-    const { bpm, contact } = result.measurement;
-    // No skin contact, or 0 bpm (some straps send 0 before they lock on): no reading.
-    const valid = contact !== false && bpm > 0;
-    this.readings.emit({ timestamp: this.now(), bpm: valid ? bpm : null });
+    const now = this.now();
+    const { bpm, contact, rrIntervalsMs } = result.measurement;
+
+    if (rrIntervalsMs) {
+      this.sendsRr = true;
+      if (rrIntervalsMs.some((rr) => rr >= PLAUSIBLE_RR_MS.min && rr <= PLAUSIBLE_RR_MS.max)) {
+        this.recentBeats.push(now);
+      }
+    }
+    this.recentBeats = this.recentBeats.filter((t) => now - t <= this.contactWindowMs);
+    const beating = !this.sendsRr || this.recentBeats.length >= 2;
+
+    // No skin contact, 0 bpm (some straps send 0 before they lock on), or no
+    // recent beats from an RR-sending strap: no reading.
+    const valid = contact !== false && bpm > 0 && beating;
+    this.readings.emit({ timestamp: now, bpm: valid ? bpm : null });
+  }
+
+  /** A new link: judge contact afresh. */
+  private resetContact(): void {
+    this.recentBeats = [];
+    this.sendsRr = false;
   }
 
   private handleDropout(): void {
@@ -139,6 +180,7 @@ export class HeartRateMonitor {
   private async attemptReconnect(session: number): Promise<void> {
     this.reconnectTimer = undefined;
     this.reconnectAttempt++;
+    this.resetContact();
     try {
       await this.transport.reconnect();
     } catch (error) {

@@ -95,42 +95,103 @@ describe('applySettingsPatch', () => {
 
 describe('overlay settings', () => {
   const current = DEFAULT_SETTINGS;
+  const bounds = { x: 10, y: 20, width: 300, height: 120 };
 
-  it('applies opacity and bounds', () => {
-    const bounds = { x: 10, y: 20, width: 300, height: 120 };
-    expect(applySettingsPatch(current, { overlayOpacity: 0.5, overlayBounds: bounds })).toEqual({
+  it('patches one panel field without touching the other panel', () => {
+    expect(applySettingsPatch(current, { overlays: { graph: { opacity: 0.5, bounds } } })).toEqual({
       ok: true,
-      settings: { ...current, overlayOpacity: 0.5, overlayBounds: bounds },
+      settings: {
+        ...current,
+        overlays: {
+          ...current.overlays,
+          graph: { ...current.overlays.graph, opacity: 0.5, bounds },
+        },
+      },
     });
   });
 
-  it('clears bounds with null', () => {
-    const placed = { ...current, overlayBounds: { x: 0, y: 0, width: 300, height: 120 } };
-    expect(applySettingsPatch(placed, { overlayBounds: null })).toEqual({
-      ok: true,
-      settings: { ...placed, overlayBounds: null },
+  it('switches a panel off and clears bounds with null', () => {
+    const placed = {
+      ...current,
+      overlays: { ...current.overlays, metrics: { ...current.overlays.metrics, bounds } },
+    };
+    const result = applySettingsPatch(placed, {
+      overlays: { metrics: { enabled: false, bounds: null } },
     });
+    expect(result.ok && result.settings.overlays.metrics).toEqual({
+      ...current.overlays.metrics,
+      enabled: false,
+      bounds: null,
+    });
+    expect(result.ok && result.settings.overlays.graph).toEqual(current.overlays.graph);
   });
 
-  it.each([0.2, 1.5, Number.NaN, '0.5'])('rejects opacity %s', (overlayOpacity) => {
-    const result = applySettingsPatch(current, { overlayOpacity });
-    expect(result.ok).toBe(false);
+  it("checks bounds against each panel's own minimum size", () => {
+    const small = { x: 0, y: 0, width: 220, height: 80 };
+    // 220×80 is too narrow for the graph (240×70 min) …
+    expect(applySettingsPatch(current, { overlays: { graph: { bounds: small } } })).toEqual({
+      ok: false,
+      errors: { 'overlays.graph.bounds': 'Graph overlay must be at least 240×70 px' },
+    });
+    // … and too short for the metrics (200×90 min).
+    expect(applySettingsPatch(current, { overlays: { metrics: { bounds: small } } })).toEqual({
+      ok: false,
+      errors: { 'overlays.metrics.bounds': 'Metrics overlay must be at least 200×90 px' },
+    });
   });
 
   it.each([
-    { x: 0, y: 0, width: 100, height: 120 },
-    { x: 0.5, y: 0, width: 300, height: 120 },
-    { x: 0, y: 0, width: 300 },
-    'here',
-  ])('rejects bounds %j', (overlayBounds) => {
-    const result = applySettingsPatch(current, { overlayBounds });
+    [{ overlays: { graph: { opacity: 0.2 } } }, 'overlays.graph.opacity'],
+    [{ overlays: { graph: { opacity: '0.5' } } }, 'overlays.graph.opacity'],
+    [{ overlays: { metrics: { enabled: 'yes' } } }, 'overlays.metrics.enabled'],
+    [
+      { overlays: { metrics: { bounds: { x: 0.5, y: 0, width: 300, height: 120 } } } },
+      'overlays.metrics.bounds',
+    ],
+    [{ overlays: { metrics: { colour: 'red' } } }, 'overlays.metrics.colour'],
+    [{ overlays: { map: {} } }, 'overlays.map'],
+    [{ overlays: { graph: 'on' } }, 'overlays.graph'],
+    [{ overlays: 'both' }, 'overlays'],
+  ])('rejects %j', (patch, field) => {
+    const result = applySettingsPatch(current, patch);
     expect(result.ok).toBe(false);
+    expect(!result.ok && Object.keys(result.errors)).toEqual([field]);
   });
 
-  it('falls back to defaults for bad stored overlay values', () => {
-    const parsed = parseStoredSettings({ ftp: 250, overlayOpacity: 3, overlayBounds: { x: 1 } });
-    expect(parsed.overlayOpacity).toBe(0.85);
-    expect(parsed.overlayBounds).toBeNull();
+  it('rejects the old single-overlay fields', () => {
+    expect(applySettingsPatch(current, { overlayOpacity: 0.5 }).ok).toBe(false);
+  });
+});
+
+describe('overlay settings from disk', () => {
+  it('moves a version 1 overlay to the metrics panel; the graph starts at its default', () => {
+    const v1 = {
+      version: 1,
+      ftp: 250,
+      overlayOpacity: 0.6,
+      overlayBounds: { x: 981, y: 64, width: 475, height: 205 },
+    };
+    expect(parseStoredSettings(v1).overlays).toEqual({
+      graph: DEFAULT_SETTINGS.overlays.graph,
+      metrics: { enabled: true, opacity: 0.6, bounds: { x: 981, y: 64, width: 475, height: 205 } },
+    });
+  });
+
+  it('falls back per field for bad stored overlay values', () => {
+    const parsed = parseStoredSettings({
+      overlays: {
+        graph: { enabled: false, opacity: 3, bounds: { x: 1 } },
+        metrics: { enabled: 'no', opacity: 0.5, bounds: { x: 0, y: 0, width: 300, height: 120 } },
+      },
+    });
+    expect(parsed.overlays).toEqual({
+      graph: { enabled: false, opacity: 0.85, bounds: null },
+      metrics: { enabled: true, opacity: 0.5, bounds: { x: 0, y: 0, width: 300, height: 120 } },
+    });
+  });
+
+  it('defaults a missing panel', () => {
+    expect(parseStoredSettings({ overlays: {} }).overlays).toEqual(DEFAULT_SETTINGS.overlays);
   });
 });
 
@@ -205,11 +266,21 @@ describe('heart rate range', () => {
 describe('parseStoredSettings', () => {
   it('keeps valid stored values', () => {
     const stored = {
-      version: 1,
+      version: 2,
       ftp: 285,
       useSimulatedTrainer: true,
-      overlayOpacity: 0.6,
-      overlayBounds: { x: -1500, y: 40, width: 400, height: 150 },
+      overlays: {
+        graph: {
+          enabled: false,
+          opacity: 0.7,
+          bounds: { x: 100, y: 900, width: 600, height: 100 },
+        },
+        metrics: {
+          enabled: true,
+          opacity: 0.6,
+          bounds: { x: -1500, y: 40, width: 400, height: 150 },
+        },
+      },
       powerAverageSec: 0,
       restingHr: 48,
       maxHr: 172,
@@ -219,11 +290,10 @@ describe('parseStoredSettings', () => {
 
   it('fills in useSimulatedTrainer for files saved before it existed', () => {
     expect(parseStoredSettings({ version: 1, ftp: 285 })).toEqual({
-      version: 1,
+      version: 2,
       ftp: 285,
       useSimulatedTrainer: false,
-      overlayOpacity: 0.85,
-      overlayBounds: null,
+      overlays: DEFAULT_SETTINGS.overlays,
       powerAverageSec: 3,
       restingHr: 50,
       maxHr: 180,
@@ -238,11 +308,10 @@ describe('parseStoredSettings', () => {
 
   it('drops unknown stored fields', () => {
     expect(parseStoredSettings({ version: 1, ftp: 285, theme: 'dark' })).toEqual({
-      version: 1,
+      version: 2,
       ftp: 285,
       useSimulatedTrainer: false,
-      overlayOpacity: 0.85,
-      overlayBounds: null,
+      overlays: DEFAULT_SETTINGS.overlays,
       powerAverageSec: 3,
       restingHr: 50,
       maxHr: 180,
@@ -265,8 +334,7 @@ describe('parseStoredSettings', () => {
       version: SETTINGS_VERSION,
       ftp: 230,
       useSimulatedTrainer: false,
-      overlayOpacity: 0.85,
-      overlayBounds: null,
+      overlays: DEFAULT_SETTINGS.overlays,
       powerAverageSec: 3,
       restingHr: 50,
       maxHr: 180,

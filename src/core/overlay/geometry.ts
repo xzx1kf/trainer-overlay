@@ -1,7 +1,11 @@
 /**
  * Overlay window geometry and opacity rules. Pure, so the main process (which
- * owns the window) and the settings validation share them, and they can be
+ * owns the windows) and the settings validation share them, and they can be
  * unit tested without Electron.
+ *
+ * There are two overlay windows ("panels"): the workout graph and the
+ * metrics. Each has its own size limits and default spot, so they can be
+ * placed separately over a video.
  */
 import type { Validation } from '../settings/settings';
 
@@ -12,16 +16,50 @@ export interface Rect {
   height: number;
 }
 
-/** Smallest overlay: still room for a graph strip and a row of metrics. */
-export const OVERLAY_MIN_WIDTH = 240;
-export const OVERLAY_MIN_HEIGHT = 100;
-export const OVERLAY_DEFAULT_SIZE = { width: 420, height: 160 } as const;
+export const OVERLAY_PANELS = ['graph', 'metrics'] as const;
+export type OverlayPanel = (typeof OVERLAY_PANELS)[number];
+
+export function isOverlayPanel(value: unknown): value is OverlayPanel {
+  return (OVERLAY_PANELS as readonly unknown[]).includes(value);
+}
+
+export interface OverlayPanelSpec {
+  /** Name shown to the rider. */
+  title: string;
+  minWidth: number;
+  minHeight: number;
+  defaultWidth: number;
+  defaultHeight: number;
+  /** Where a panel without saved bounds goes on the primary display. */
+  anchor: 'bottom-center' | 'bottom-right';
+}
+
+export const OVERLAY_PANEL_SPECS: Record<OverlayPanel, OverlayPanelSpec> = {
+  // A strip along the bottom: wide, not tall.
+  graph: {
+    title: 'Graph',
+    minWidth: 240,
+    minHeight: 70,
+    defaultWidth: 480,
+    defaultHeight: 120,
+    anchor: 'bottom-center',
+  },
+  // Numbers in the corner.
+  metrics: {
+    title: 'Metrics',
+    minWidth: 200,
+    minHeight: 90,
+    defaultWidth: 300,
+    defaultHeight: 110,
+    anchor: 'bottom-right',
+  },
+};
 
 export const OVERLAY_OPACITY_MIN = 0.4;
 export const OVERLAY_OPACITY_MAX = 1;
 export const OVERLAY_DEFAULT_OPACITY = 0.85;
 
-/** At least this much of the overlay must be on a screen to count as visible. */
+/** At least this much of an overlay must be on a screen to count as visible. */
 const MIN_VISIBLE_PX = 60;
 /** Gap from the work-area edge for the default position. */
 const MARGIN_PX = 24;
@@ -39,8 +77,8 @@ export function validateOverlayOpacity(value: unknown): Validation<number> {
   return { ok: true, value };
 }
 
-/** Bounds as stored: whole pixels, at least the minimum size. */
-export function validateOverlayBounds(value: unknown): Validation<Rect> {
+/** Bounds as stored: whole pixels, at least the panel's minimum size. */
+export function validateOverlayBounds(value: unknown, panel: OverlayPanel): Validation<Rect> {
   if (typeof value !== 'object' || value === null) {
     return { ok: false, error: 'Overlay bounds must be an object' };
   }
@@ -52,10 +90,11 @@ export function validateOverlayBounds(value: unknown): Validation<Rect> {
     }
   }
   const rect = { x: v['x'], y: v['y'], width: v['width'], height: v['height'] } as Rect;
-  if (rect.width < OVERLAY_MIN_WIDTH || rect.height < OVERLAY_MIN_HEIGHT) {
+  const { minWidth, minHeight, title } = OVERLAY_PANEL_SPECS[panel];
+  if (rect.width < minWidth || rect.height < minHeight) {
     return {
       ok: false,
-      error: `Overlay must be at least ${OVERLAY_MIN_WIDTH}×${OVERLAY_MIN_HEIGHT} px`,
+      error: `${title} overlay must be at least ${minWidth}×${minHeight} px`,
     };
   }
   return { ok: true, value: rect };
@@ -69,12 +108,17 @@ function overlap(a: Rect, b: Rect): { width: number; height: number } {
 }
 
 /**
- * Where to put the overlay. Uses `saved` when enough of it is on one of the
+ * Where to put a panel. Uses `saved` when enough of it is on one of the
  * displays' work areas (a monitor may have been unplugged since); otherwise
- * the default size in the bottom-right corner of the primary work area.
- * The size is capped to the work area it ends up on.
+ * the panel's default size and spot on the primary work area. The size is
+ * capped to the work area it ends up on.
  */
-export function placeOverlay(saved: Rect | null, workAreas: Rect[], primary: Rect): Rect {
+export function placeOverlay(
+  panel: OverlayPanel,
+  saved: Rect | null,
+  workAreas: Rect[],
+  primary: Rect,
+): Rect {
   if (saved) {
     const home = workAreas.find((area) => {
       const o = overlap(saved, area);
@@ -91,12 +135,12 @@ export function placeOverlay(saved: Rect | null, workAreas: Rect[], primary: Rec
       };
     }
   }
-  const width = Math.min(OVERLAY_DEFAULT_SIZE.width, primary.width);
-  const height = Math.min(OVERLAY_DEFAULT_SIZE.height, primary.height);
-  return {
-    x: primary.x + Math.max(0, primary.width - width - MARGIN_PX),
-    y: primary.y + Math.max(0, primary.height - height - MARGIN_PX),
-    width,
-    height,
-  };
+  const spec = OVERLAY_PANEL_SPECS[panel];
+  const width = Math.min(spec.defaultWidth, primary.width);
+  const height = Math.min(spec.defaultHeight, primary.height);
+  const x =
+    spec.anchor === 'bottom-right'
+      ? primary.x + Math.max(0, primary.width - width - MARGIN_PX)
+      : primary.x + Math.max(0, Math.round((primary.width - width) / 2));
+  return { x, y: primary.y + Math.max(0, primary.height - height - MARGIN_PX), width, height };
 }

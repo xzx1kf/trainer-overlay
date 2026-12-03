@@ -25,7 +25,7 @@ export function App() {
         <>
           <FtpForm ftp={settings.ftp} />
           <OverlayControls
-            opacity={settings.overlayOpacity}
+            overlays={settings.overlays}
             powerAverageSec={settings.powerAverageSec}
           />
           <WorkoutPanel loaded={loaded} onLoaded={setLoaded} ftp={settings.ftp} />

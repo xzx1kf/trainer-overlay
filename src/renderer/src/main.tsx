@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { isOverlayPanel } from '../../core';
 import { App } from './App';
 import { Overlay } from './overlay/Overlay';
 import './styles.css';
@@ -7,8 +8,9 @@ import './styles.css';
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
-// The overlay window loads the same page with #overlay.
-const isOverlay = window.location.hash === '#overlay';
-if (isOverlay) document.documentElement.classList.add('overlay-view');
+// The overlay windows load the same page with #overlay-graph / #overlay-metrics.
+const match = /^#overlay-(.+)$/.exec(window.location.hash);
+const panel = match && isOverlayPanel(match[1]) ? match[1] : null;
+if (panel) document.documentElement.classList.add('overlay-view');
 
-createRoot(root).render(<StrictMode>{isOverlay ? <Overlay /> : <App />}</StrictMode>);
+createRoot(root).render(<StrictMode>{panel ? <Overlay panel={panel} /> : <App />}</StrictMode>);

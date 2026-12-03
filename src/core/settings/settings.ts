@@ -4,17 +4,33 @@
  */
 
 import {
+  isOverlayPanel,
   OVERLAY_DEFAULT_OPACITY,
+  OVERLAY_PANELS,
   validateOverlayBounds,
   validateOverlayOpacity,
+  type OverlayPanel,
   type Rect,
 } from '../overlay/geometry';
 
 /**
  * Bump when the stored shape changes incompatibly, and teach
  * {@link parseStoredSettings} to migrate. New fields with a default don't need a bump.
+ *
+ * 2: one overlay window became two (`overlayOpacity`/`overlayBounds` →
+ *    `overlays.metrics`).
  */
-export const SETTINGS_VERSION = 1;
+export const SETTINGS_VERSION = 2;
+
+/** One overlay window's settings. */
+export interface OverlayPanelSettings {
+  /** Shown when a ride starts (and while the rider leaves it shown). */
+  enabled: boolean;
+  /** Window opacity, 0.4–1. */
+  opacity: number;
+  /** Position and size; `null` = the panel's default placement. */
+  bounds: Rect | null;
+}
 
 export interface Settings {
   version: typeof SETTINGS_VERSION;
@@ -22,10 +38,8 @@ export interface Settings {
   ftp: number;
   /** Use the simulated trainer instead of real hardware (development). */
   useSimulatedTrainer: boolean;
-  /** Overlay window opacity, 0.4–1. */
-  overlayOpacity: number;
-  /** Overlay window position and size; `null` = default placement. */
-  overlayBounds: Rect | null;
+  /** The overlay windows: the workout graph and the metrics. */
+  overlays: Record<OverlayPanel, OverlayPanelSettings>;
   /** Power shown in the overlay: averaged over this many seconds, or 0 for instant. */
   powerAverageSec: PowerAverageSec;
   /** Resting heart rate in whole bpm: the bottom of the graph's HR scale. */
@@ -41,8 +55,13 @@ export type PowerAverageSec = (typeof POWER_AVERAGE_OPTIONS)[number];
 const isPowerAverage = (v: unknown): v is PowerAverageSec =>
   (POWER_AVERAGE_OPTIONS as readonly unknown[]).includes(v);
 
-/** The settings a user can change. */
-export type SettingsPatch = Partial<Omit<Settings, 'version'>>;
+/**
+ * The settings a user can change. Overlay settings are patched per panel and
+ * per field, so moving one window never overwrites the other.
+ */
+export type SettingsPatch = Partial<Omit<Settings, 'version' | 'overlays'>> & {
+  overlays?: Partial<Record<OverlayPanel, Partial<OverlayPanelSettings>>>;
+};
 
 export const FTP_MIN = 50;
 export const FTP_MAX = 600;
@@ -54,8 +73,10 @@ export const DEFAULT_SETTINGS: Settings = {
   version: SETTINGS_VERSION,
   ftp: 200,
   useSimulatedTrainer: false,
-  overlayOpacity: OVERLAY_DEFAULT_OPACITY,
-  overlayBounds: null,
+  overlays: {
+    graph: { enabled: true, opacity: OVERLAY_DEFAULT_OPACITY, bounds: null },
+    metrics: { enabled: true, opacity: OVERLAY_DEFAULT_OPACITY, bounds: null },
+  },
   powerAverageSec: 3,
   restingHr: 50,
   maxHr: 180,
@@ -119,12 +140,9 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
         if (typeof value === 'boolean') next.useSimulatedTrainer = value;
         else errors[key] = 'useSimulatedTrainer must be true or false';
         break;
-      case 'overlayOpacity': {
-        const result = validateOverlayOpacity(value);
-        if (result.ok) next.overlayOpacity = result.value;
-        else errors[key] = result.error;
+      case 'overlays':
+        next.overlays = applyOverlaysPatch(next.overlays, value, errors);
         break;
-      }
       case 'powerAverageSec':
         if (isPowerAverage(value)) next.powerAverageSec = value;
         else errors[key] = `powerAverageSec must be one of ${POWER_AVERAGE_OPTIONS.join(', ')}`;
@@ -138,16 +156,6 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
       case 'maxHr': {
         const result = validateHeartRate(value, 'Max heart rate');
         if (result.ok) next.maxHr = result.value;
-        else errors[key] = result.error;
-        break;
-      }
-      case 'overlayBounds': {
-        if (value === null) {
-          next.overlayBounds = null;
-          break;
-        }
-        const result = validateOverlayBounds(value);
-        if (result.ok) next.overlayBounds = result.value;
         else errors[key] = result.error;
         break;
       }
@@ -165,6 +173,92 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, settings: next };
 }
 
+/** Apply a per-panel overlays patch, collecting errors as `overlays.<panel>.<field>`. */
+function applyOverlaysPatch(
+  current: Settings['overlays'],
+  patch: unknown,
+  errors: Record<string, string>,
+): Settings['overlays'] {
+  if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) {
+    errors['overlays'] = 'overlays must be an object';
+    return current;
+  }
+  const next = { graph: { ...current.graph }, metrics: { ...current.metrics } };
+  for (const [panel, panelPatch] of Object.entries(patch)) {
+    if (!isOverlayPanel(panel)) {
+      errors[`overlays.${panel}`] = `Unknown overlay "${panel}"`;
+      continue;
+    }
+    if (typeof panelPatch !== 'object' || panelPatch === null || Array.isArray(panelPatch)) {
+      errors[`overlays.${panel}`] = `overlays.${panel} must be an object`;
+      continue;
+    }
+    for (const [field, value] of Object.entries(panelPatch as Record<string, unknown>)) {
+      const where = `overlays.${panel}.${field}`;
+      switch (field) {
+        case 'enabled':
+          if (typeof value === 'boolean') next[panel].enabled = value;
+          else errors[where] = `${where} must be true or false`;
+          break;
+        case 'opacity': {
+          const result = validateOverlayOpacity(value);
+          if (result.ok) next[panel].opacity = result.value;
+          else errors[where] = result.error;
+          break;
+        }
+        case 'bounds': {
+          if (value === null) {
+            next[panel].bounds = null;
+            break;
+          }
+          const result = validateOverlayBounds(value, panel);
+          if (result.ok) next[panel].bounds = result.value;
+          else errors[where] = result.error;
+          break;
+        }
+        default:
+          errors[where] = `Unknown overlay setting "${field}"`;
+      }
+    }
+  }
+  return next;
+}
+
+/** One panel's stored settings; anything invalid falls back to the default. */
+function parseStoredPanel(raw: unknown, panel: OverlayPanel): OverlayPanelSettings {
+  const fallback = DEFAULT_SETTINGS.overlays[panel];
+  const stored = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+  const opacity = validateOverlayOpacity(stored['opacity']);
+  const bounds = validateOverlayBounds(stored['bounds'], panel);
+  return {
+    enabled: typeof stored['enabled'] === 'boolean' ? stored['enabled'] : fallback.enabled,
+    opacity: opacity.ok ? opacity.value : fallback.opacity,
+    bounds: bounds.ok ? bounds.value : null,
+  };
+}
+
+/**
+ * The overlay settings from a stored file. Version 1 had a single overlay
+ * (`overlayOpacity`, `overlayBounds`); its numbers lived in that window, so
+ * they become the metrics panel's and the graph starts at its default.
+ */
+function parseStoredOverlays(stored: Record<string, unknown>): Settings['overlays'] {
+  const raw = stored['overlays'];
+  if (typeof raw === 'object' && raw !== null) {
+    const panels = raw as Record<string, unknown>;
+    return Object.fromEntries(
+      OVERLAY_PANELS.map((panel) => [panel, parseStoredPanel(panels[panel], panel)]),
+    ) as Settings['overlays'];
+  }
+  return {
+    graph: { ...DEFAULT_SETTINGS.overlays.graph },
+    metrics: parseStoredPanel(
+      { enabled: true, opacity: stored['overlayOpacity'], bounds: stored['overlayBounds'] },
+      'metrics',
+    ),
+  };
+}
+
 /**
  * Turn whatever was read from disk into valid settings. Missing or invalid
  * fields fall back to their defaults, so a damaged file never stops the app.
@@ -172,8 +266,6 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
 export function parseStoredSettings(raw: unknown): Settings {
   const stored = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
   const ftp = validateFtp(stored['ftp']);
-  const opacity = validateOverlayOpacity(stored['overlayOpacity']);
-  const bounds = validateOverlayBounds(stored['overlayBounds']);
   const resting = validateHeartRate(stored['restingHr'], 'Resting heart rate');
   const max = validateHeartRate(stored['maxHr'], 'Max heart rate');
   // Both or neither: a pair that doesn't make sense falls back to the defaults.
@@ -188,8 +280,7 @@ export function parseStoredSettings(raw: unknown): Settings {
       typeof stored['useSimulatedTrainer'] === 'boolean'
         ? stored['useSimulatedTrainer']
         : DEFAULT_SETTINGS.useSimulatedTrainer,
-    overlayOpacity: opacity.ok ? opacity.value : DEFAULT_SETTINGS.overlayOpacity,
-    overlayBounds: bounds.ok ? bounds.value : null,
+    overlays: parseStoredOverlays(stored),
     powerAverageSec: isPowerAverage(stored['powerAverageSec'])
       ? stored['powerAverageSec']
       : DEFAULT_SETTINGS.powerAverageSec,

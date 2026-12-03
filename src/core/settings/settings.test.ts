@@ -39,12 +39,12 @@ describe('DEFAULT_SETTINGS', () => {
 });
 
 describe('applySettingsPatch', () => {
-  const current: Settings = { version: 1, ftp: 250, useSimulatedTrainer: false };
+  const current: Settings = { ...DEFAULT_SETTINGS, ftp: 250 };
 
   it('applies a valid FTP', () => {
     expect(applySettingsPatch(current, { ftp: 280 })).toEqual({
       ok: true,
-      settings: { version: 1, ftp: 280, useSimulatedTrainer: false },
+      settings: { ...current, ftp: 280 },
     });
   });
 
@@ -93,9 +93,56 @@ describe('applySettingsPatch', () => {
   });
 });
 
+describe('overlay settings', () => {
+  const current = DEFAULT_SETTINGS;
+
+  it('applies opacity and bounds', () => {
+    const bounds = { x: 10, y: 20, width: 300, height: 120 };
+    expect(applySettingsPatch(current, { overlayOpacity: 0.5, overlayBounds: bounds })).toEqual({
+      ok: true,
+      settings: { ...current, overlayOpacity: 0.5, overlayBounds: bounds },
+    });
+  });
+
+  it('clears bounds with null', () => {
+    const placed = { ...current, overlayBounds: { x: 0, y: 0, width: 300, height: 120 } };
+    expect(applySettingsPatch(placed, { overlayBounds: null })).toEqual({
+      ok: true,
+      settings: { ...placed, overlayBounds: null },
+    });
+  });
+
+  it.each([0.2, 1.5, Number.NaN, '0.5'])('rejects opacity %s', (overlayOpacity) => {
+    const result = applySettingsPatch(current, { overlayOpacity });
+    expect(result.ok).toBe(false);
+  });
+
+  it.each([
+    { x: 0, y: 0, width: 100, height: 120 },
+    { x: 0.5, y: 0, width: 300, height: 120 },
+    { x: 0, y: 0, width: 300 },
+    'here',
+  ])('rejects bounds %j', (overlayBounds) => {
+    const result = applySettingsPatch(current, { overlayBounds });
+    expect(result.ok).toBe(false);
+  });
+
+  it('falls back to defaults for bad stored overlay values', () => {
+    const parsed = parseStoredSettings({ ftp: 250, overlayOpacity: 3, overlayBounds: { x: 1 } });
+    expect(parsed.overlayOpacity).toBe(0.85);
+    expect(parsed.overlayBounds).toBeNull();
+  });
+});
+
 describe('parseStoredSettings', () => {
   it('keeps valid stored values', () => {
-    const stored = { version: 1, ftp: 285, useSimulatedTrainer: true };
+    const stored = {
+      version: 1,
+      ftp: 285,
+      useSimulatedTrainer: true,
+      overlayOpacity: 0.6,
+      overlayBounds: { x: -1500, y: 40, width: 400, height: 150 },
+    };
     expect(parseStoredSettings(stored)).toEqual(stored);
   });
 
@@ -104,6 +151,8 @@ describe('parseStoredSettings', () => {
       version: 1,
       ftp: 285,
       useSimulatedTrainer: false,
+      overlayOpacity: 0.85,
+      overlayBounds: null,
     });
   });
 
@@ -118,6 +167,8 @@ describe('parseStoredSettings', () => {
       version: 1,
       ftp: 285,
       useSimulatedTrainer: false,
+      overlayOpacity: 0.85,
+      overlayBounds: null,
     });
   });
 
@@ -137,6 +188,8 @@ describe('parseStoredSettings', () => {
       version: SETTINGS_VERSION,
       ftp: 230,
       useSimulatedTrainer: false,
+      overlayOpacity: 0.85,
+      overlayBounds: null,
     });
   });
 });

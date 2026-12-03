@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { FecTrainer, SimulatedTrainer, type Trainer } from '../../core';
 import { DevicePicker } from './ble/DevicePicker';
+import { WebBluetoothFecTransport } from './ble/WebBluetoothFecTransport';
+import { buildOverlayFrame } from './overlayFrame';
 import { RidePanel } from './RidePanel';
 import { sampleWorkout } from './sampleWorkout';
-import { WebBluetoothFecTransport } from './ble/WebBluetoothFecTransport';
+import { useRide } from './useRide';
 import { useTrainer } from './useTrainer';
 
 const DEFAULT_SIM_CADENCE = 90;
@@ -24,10 +26,16 @@ export function TrainerPanel({
     [useSimulatedTrainer],
   );
   const { state, latest } = useTrainer(trainer);
+  const ride = useRide(trainer, sampleWorkout, ftp);
   const [target, setTarget] = useState('200');
   const [error, setError] = useState<string | null>(null);
   // True while the first connect is choosing a device (not during a reconnect).
   const [picking, setPicking] = useState(false);
+
+  // Keep the overlay window up to date.
+  useEffect(() => {
+    window.api.overlay.publish(buildOverlayFrame(trainer, state, latest, sampleWorkout, ride.view));
+  }, [trainer, state, latest, ride.view]);
 
   // Take the trainer out of ERG and disconnect before the window closes.
   useEffect(() => window.api.lifecycle.onBeforeClose(() => trainer.disconnect()), [trainer]);
@@ -125,12 +133,7 @@ export function TrainerPanel({
 
       <h3>Ride</h3>
       {/* Stays mounted through a dropout so the ride carries on. */}
-      <RidePanel
-        trainer={trainer}
-        workout={sampleWorkout}
-        ftp={ftp}
-        connected={state === 'connected'}
-      />
+      <RidePanel ride={ride} workout={sampleWorkout} connected={state === 'connected'} />
     </section>
   );
 }

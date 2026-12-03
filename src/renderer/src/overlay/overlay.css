@@ -1,0 +1,116 @@
+/* The overlay window: transparent page, a dark rounded panel inside. */
+html.overlay-view,
+html.overlay-view body {
+  background: transparent;
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+}
+
+html.overlay-view #root {
+  height: 100%;
+}
+
+.overlay {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: rgba(12, 12, 12, 0.78);
+  border-radius: 8px;
+  color: #f5f5f5;
+  overflow: hidden;
+}
+
+.overlay .handle {
+  /* Dragging the handle moves the window. */
+  -webkit-app-region: drag;
+  cursor: move;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.25rem 0 0.5rem;
+  height: 20px;
+  flex: none;
+  font-size: 11px;
+  color: #aaa;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.overlay .handle .hint {
+  flex: 1;
+  text-align: right;
+  color: #777;
+}
+
+.overlay .handle .close {
+  -webkit-app-region: no-drag;
+  border: none;
+  background: none;
+  color: #aaa;
+  font: inherit;
+  cursor: pointer;
+  padding: 0 0.25rem;
+}
+
+.overlay .handle .close:hover {
+  color: #fff;
+}
+
+.overlay .body,
+.overlay .waiting {
+  flex: 1;
+  min-height: 0;
+  padding: 0.25rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.overlay .waiting {
+  margin: 0;
+  color: #888;
+  font-size: 12px;
+}
+
+.overlay .big {
+  /* Scale with the window height. */
+  font-size: clamp(22px, 30vh, 80px);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.overlay .big small {
+  font-size: 0.45em;
+  font-weight: 400;
+  color: #aaa;
+}
+
+.overlay .big .target {
+  font-size: 0.5em;
+  font-weight: 400;
+  color: #9ca3af;
+}
+
+.overlay .line {
+  display: flex;
+  gap: 1rem;
+  font-size: clamp(11px, 11vh, 22px);
+  color: #d4d4d4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.overlay .line .step {
+  color: #9ca3af;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.overlay .erg-off {
+  color: #fbbf24;
+}

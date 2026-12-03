@@ -61,6 +61,8 @@ export function Overlay() {
   }, []);
 
   const clickThrough = status?.clickThrough ?? false;
+  const rideState = frame?.ride?.state;
+  const riding = rideState === 'running' || rideState === 'paused';
 
   return (
     <div className={clickThrough ? 'overlay click-through' : 'overlay'}>
@@ -71,6 +73,22 @@ export function Overlay() {
             {status?.clickThroughShortcut &&
               `${status.clickThroughShortcut.replace(/Control/, 'Ctrl')}: click-through`}
           </span>
+          {riding && (
+            <span className="controls">
+              <button title="Previous step" onClick={() => window.api.ride.sendCommand('skipBack')}>
+                ⏮
+              </button>
+              <button
+                title={rideState === 'paused' ? 'Resume' : 'Pause'}
+                onClick={() => window.api.ride.sendCommand('togglePause')}
+              >
+                {rideState === 'paused' ? '▶' : '⏸'}
+              </button>
+              <button title="Next step" onClick={() => window.api.ride.sendCommand('skipForward')}>
+                ⏭
+              </button>
+            </span>
+          )}
           <button
             className="close"
             title="Hide overlay"

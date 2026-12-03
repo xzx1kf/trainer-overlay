@@ -25,15 +25,16 @@ describe('parseZwo: steps', () => {
     ]);
   });
 
-  it.each(['Warmup', 'Cooldown', 'Ramp'])(
-    'parses %s as a ramp from PowerLow to PowerHigh',
-    (el) => {
-      const { workout } = parseZwo(zwo(`<${el} Duration="600" PowerLow="0.7" PowerHigh="0.4"/>`));
-      expect(workout.steps).toEqual([
-        { durationSec: 600, target: { kind: 'powerRamp', from: 0.7, to: 0.4 } },
-      ]);
-    },
-  );
+  it.each([
+    ['Warmup', { label: 'Warm up' }],
+    ['Cooldown', { label: 'Cool down' }],
+    ['Ramp', {}],
+  ])('parses %s as a ramp from PowerLow to PowerHigh', (el, label) => {
+    const { workout } = parseZwo(zwo(`<${el} Duration="600" PowerLow="0.7" PowerHigh="0.4"/>`));
+    expect(workout.steps).toEqual([
+      { durationSec: 600, target: { kind: 'powerRamp', from: 0.7, to: 0.4 }, ...label },
+    ]);
+  });
 
   it('parses FreeRide as a free target', () => {
     const { workout } = parseZwo(zwo('<FreeRide Duration="240" FlatRoad="1"/>'));

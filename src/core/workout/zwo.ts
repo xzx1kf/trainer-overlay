@@ -86,6 +86,9 @@ export function parseZwo(xml: string): ZwoParseResult {
                 from: attrs.fraction('PowerLow'),
                 to: attrs.fraction('PowerHigh'),
               },
+              // Name the phases .zwo marks, so the rider sees "Warm up", not "Step 1".
+              ...(el.name === 'warmup' ? { label: 'Warm up' } : {}),
+              ...(el.name === 'cooldown' ? { label: 'Cool down' } : {}),
             },
             attrs,
           ),

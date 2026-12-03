@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import type { AppInfo } from '../../preload/api';
 import { FtpForm } from './FtpForm';
 import { OverlayControls } from './OverlayControls';
-import { sampleWorkout } from './sampleWorkout';
 import { TrainerPanel } from './TrainerPanel';
 import { useSettings } from './useSettings';
-import { WorkoutPreview } from './WorkoutPreview';
+import { WorkoutPanel, type LoadedWorkout } from './WorkoutPanel';
 
 export function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const settings = useSettings();
+  const [loaded, setLoaded] = useState<LoadedWorkout | null>(null);
 
   useEffect(() => {
     void window.api.getAppInfo().then(setInfo);
@@ -25,8 +25,12 @@ export function App() {
             opacity={settings.overlayOpacity}
             powerAverageSec={settings.powerAverageSec}
           />
-          <TrainerPanel useSimulatedTrainer={settings.useSimulatedTrainer} ftp={settings.ftp} />
-          <WorkoutPreview workout={sampleWorkout} ftp={settings.ftp} />
+          <WorkoutPanel loaded={loaded} onLoaded={setLoaded} ftp={settings.ftp} />
+          <TrainerPanel
+            useSimulatedTrainer={settings.useSimulatedTrainer}
+            ftp={settings.ftp}
+            workout={loaded?.workout ?? null}
+          />
         </>
       )}
       {info && (

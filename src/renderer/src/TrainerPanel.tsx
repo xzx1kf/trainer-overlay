@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { FecTrainer, SimulatedTrainer, type Trainer } from '../../core';
+import { FecTrainer, SimulatedTrainer, type Trainer, type Workout } from '../../core';
+import type { OverlayStatus } from '../../preload/api';
 import { DevicePicker } from './ble/DevicePicker';
 import { WebBluetoothFecTransport } from './ble/WebBluetoothFecTransport';
 import { buildOverlayFrame } from './overlayFrame';
 import { RidePanel } from './RidePanel';
-import { sampleWorkout } from './sampleWorkout';
 import { useRide } from './useRide';
 import { useTrainer } from './useTrainer';
 
@@ -13,9 +13,12 @@ const DEFAULT_SIM_CADENCE = 90;
 export function TrainerPanel({
   useSimulatedTrainer,
   ftp,
+  workout,
 }: {
   useSimulatedTrainer: boolean;
   ftp: number;
+  /** The open workout, ridden when Start is pressed. */
+  workout: Workout | null;
 }) {
   // A fresh trainer each time the toggle changes; useTrainer disconnects the old one.
   const trainer = useMemo<Trainer>(
@@ -26,7 +29,20 @@ export function TrainerPanel({
     [useSimulatedTrainer],
   );
   const { state, latest } = useTrainer(trainer);
-  const ride = useRide(trainer, sampleWorkout, ftp);
+  const ride = useRide(trainer, ftp);
+  const riding = ride.view?.snapshot.state === 'running' || ride.view?.snapshot.state === 'paused';
+  const [overlayStatus, setOverlayStatus] = useState<OverlayStatus | null>(null);
+
+  useEffect(() => {
+    void window.api.overlay.getStatus().then(setOverlayStatus);
+    return window.api.overlay.onStatus(setOverlayStatus);
+  }, []);
+
+  function startRide(toRide: Workout) {
+    ride.start(toRide);
+    // The point of riding: the overlay comes up over the video.
+    void window.api.overlay.setVisible(true);
+  }
   const [target, setTarget] = useState('200');
   const [error, setError] = useState<string | null>(null);
   // True while the first connect is choosing a device (not during a reconnect).
@@ -34,9 +50,7 @@ export function TrainerPanel({
 
   // Keep the overlay window up to date.
   useEffect(() => {
-    window.api.overlay.publish(
-      buildOverlayFrame(trainer, state, latest, sampleWorkout, ftp, ride.view),
-    );
+    window.api.overlay.publish(buildOverlayFrame(trainer, state, latest, ftp, ride.view));
   }, [trainer, state, latest, ftp, ride.view]);
 
   // Take the trainer out of ERG and disconnect before the window closes.
@@ -110,23 +124,26 @@ export function TrainerPanel({
             </div>
           </dl>
 
-          <form className="row" onSubmit={submitTarget}>
-            <label htmlFor="target">ERG target</label>
-            <input
-              id="target"
-              type="number"
-              required
-              min={0}
-              step={1}
-              value={target}
-              onChange={(e) => setTarget(e.target.value)}
-            />
-            <span className="unit">W</span>
-            <button type="submit">Set</button>
-            <button type="button" onClick={() => void run(() => trainer.setTargetPower(null))}>
-              Release ERG
-            </button>
-          </form>
+          {/* Manual ERG is for testing; during a ride the workout drives the trainer. */}
+          {!riding && (
+            <form className="row" onSubmit={submitTarget}>
+              <label htmlFor="target">ERG target</label>
+              <input
+                id="target"
+                type="number"
+                required
+                min={0}
+                step={1}
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+              />
+              <span className="unit">W</span>
+              <button type="submit">Set</button>
+              <button type="button" onClick={() => void run(() => trainer.setTargetPower(null))}>
+                Release ERG
+              </button>
+            </form>
+          )}
 
           {trainer instanceof SimulatedTrainer && <SimulatorControls trainer={trainer} />}
         </>
@@ -135,7 +152,13 @@ export function TrainerPanel({
 
       <h3>Ride</h3>
       {/* Stays mounted through a dropout so the ride carries on. */}
-      <RidePanel ride={ride} workout={sampleWorkout} connected={state === 'connected'} />
+      <RidePanel
+        ride={ride}
+        workout={workout}
+        connected={state === 'connected'}
+        onStart={startRide}
+        shortcuts={overlayStatus?.rideShortcuts ?? null}
+      />
     </section>
   );
 }

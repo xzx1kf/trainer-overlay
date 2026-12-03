@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { FecTrainer, SimulatedTrainer, type Trainer, type Workout } from '../../core';
+import {
+  FecTrainer,
+  mergeLiveData,
+  SimulatedTrainer,
+  type HeartRateReading,
+  type Trainer,
+  type Workout,
+} from '../../core';
 import type { OverlayStatus } from '../../preload/api';
 import { DevicePicker } from './ble/DevicePicker';
 import { WebBluetoothFecTransport } from './ble/WebBluetoothFecTransport';
@@ -14,11 +21,14 @@ export function TrainerPanel({
   useSimulatedTrainer,
   ftp,
   workout,
+  heartRate,
 }: {
   useSimulatedTrainer: boolean;
   ftp: number;
   /** The open workout, ridden when Start is pressed. */
   workout: Workout | null;
+  /** Latest reading from the heart-rate strap, if one is connected. */
+  heartRate: HeartRateReading | null;
 }) {
   // A fresh trainer each time the toggle changes; useTrainer disconnects the old one.
   const trainer = useMemo<Trainer>(
@@ -28,7 +38,16 @@ export function TrainerPanel({
         : new FecTrainer(new WebBluetoothFecTransport()),
     [useSimulatedTrainer],
   );
-  const { state, latest } = useTrainer(trainer);
+  const { state, latest: trainerLatest } = useTrainer(trainer);
+  // Trainer data with the strap's HR merged in: what the panel and overlay show.
+  // "Now" is the newest sample time (render must stay pure): while the trainer
+  // streams, a strap reading that stopped updating ages out; when the strap
+  // drops, useHeartRate clears its reading.
+  const latest = mergeLiveData(
+    state === 'connected' ? trainerLatest : null,
+    heartRate,
+    Math.max(trainerLatest?.timestamp ?? 0, heartRate?.timestamp ?? 0),
+  );
   const ride = useRide(trainer, ftp);
   const riding = ride.view?.snapshot.state === 'running' || ride.view?.snapshot.state === 'paused';
   const [overlayStatus, setOverlayStatus] = useState<OverlayStatus | null>(null);
@@ -112,7 +131,7 @@ export function TrainerPanel({
           <dl className="metrics">
             <div>
               <dt>Power</dt>
-              <dd>{latest ? `${latest.powerW} W` : '–'}</dd>
+              <dd>{latest?.powerW !== undefined ? `${latest.powerW} W` : '–'}</dd>
             </div>
             <div>
               <dt>Cadence</dt>

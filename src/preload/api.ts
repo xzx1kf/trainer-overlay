@@ -6,6 +6,7 @@ import type {
   ConnectionState,
   ErgMode,
   InstantTarget,
+  LiveData,
   PlayerState,
   Settings,
   SettingsPatch,
@@ -109,14 +110,11 @@ export interface OverlayStatus {
 /** Live data the main window publishes for the overlay to show. */
 export interface OverlayFrame {
   trainer: { name: string; state: ConnectionState };
-  /** Latest sample, or `null` when there is none (not connected). */
-  data: {
-    /** Sample time (ms, monotonic): lets the overlay average without double counting. */
-    timestamp: number;
-    powerW: number;
-    cadenceRpm?: number;
-    heartRateBpm?: number;
-  } | null;
+  /**
+   * Latest trainer sample merged with the heart-rate strap, or `null` when
+   * neither has anything. Power and cadence are absent without a trainer.
+   */
+  data: LiveData | null;
   /** The workout being ridden, or `null` when no ride is active. */
   ride: {
     /** Changes when a new ride starts. */

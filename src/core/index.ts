@@ -11,3 +11,5 @@ export * from './erg';
 export * from './overlay';
 export * from './graph';
 export * from './metrics';
+export * from './protocols/hr';
+export * from './sensors';

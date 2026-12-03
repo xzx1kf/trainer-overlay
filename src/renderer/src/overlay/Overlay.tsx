@@ -35,9 +35,10 @@ export function Overlay() {
   useEffect(
     () =>
       window.api.overlay.onFrame((next) => {
-        if (next.data) {
-          averager.add(next.data.timestamp, next.data.powerW);
-          setPower({ instant: next.data.powerW, average: averager.value() });
+        const { powerW, powerTimestamp } = next.data ?? {};
+        if (powerW !== undefined && powerTimestamp !== undefined) {
+          averager.add(powerTimestamp, powerW);
+          setPower({ instant: powerW, average: averager.value() });
         } else {
           averager.clear();
           setPower({ instant: undefined, average: undefined });
@@ -47,8 +48,8 @@ export function Overlay() {
           trace.clear(); // a new ride (or none): start a fresh trace
           rideId.current = id;
         }
-        if (next.ride?.state === 'running' && next.data) {
-          trace.add(next.ride.positionSec, next.data.powerW);
+        if (next.ride?.state === 'running' && powerW !== undefined) {
+          trace.add(next.ride.positionSec, powerW);
           setTraceVersion((v) => v + 1);
         }
         setFrame(next);

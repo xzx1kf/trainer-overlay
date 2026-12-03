@@ -28,7 +28,11 @@ export interface Settings {
   overlayBounds: Rect | null;
   /** Power shown in the overlay: averaged over this many seconds, or 0 for instant. */
   powerAverageSec: PowerAverageSec;
-  // Later: lthr (bpm) and maxHr (bpm) for heart-rate targets.
+  /** Resting heart rate in whole bpm: the bottom of the graph's HR scale. */
+  restingHr: number;
+  /** Maximum heart rate in whole bpm: the top of the graph's HR scale. */
+  maxHr: number;
+  // Later: lthr (bpm) for heart-rate targets.
 }
 
 export const POWER_AVERAGE_OPTIONS = [0, 3] as const;
@@ -43,6 +47,9 @@ export type SettingsPatch = Partial<Omit<Settings, 'version'>>;
 export const FTP_MIN = 50;
 export const FTP_MAX = 600;
 
+export const HR_MIN = 30;
+export const HR_MAX = 230;
+
 export const DEFAULT_SETTINGS: Settings = {
   version: SETTINGS_VERSION,
   ftp: 200,
@@ -50,6 +57,8 @@ export const DEFAULT_SETTINGS: Settings = {
   overlayOpacity: OVERLAY_DEFAULT_OPACITY,
   overlayBounds: null,
   powerAverageSec: 3,
+  restingHr: 50,
+  maxHr: 180,
 };
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -63,6 +72,20 @@ export function validateFtp(value: unknown): Validation<number> {
   }
   if (value < FTP_MIN || value > FTP_MAX) {
     return { ok: false, error: `FTP must be between ${FTP_MIN} and ${FTP_MAX} W` };
+  }
+  return { ok: true, value };
+}
+
+/** A heart rate setting: whole bpm within {@link HR_MIN}–{@link HR_MAX}. */
+export function validateHeartRate(value: unknown, what: string): Validation<number> {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return { ok: false, error: `${what} must be a number` };
+  }
+  if (!Number.isInteger(value)) {
+    return { ok: false, error: `${what} must be a whole number of bpm` };
+  }
+  if (value < HR_MIN || value > HR_MAX) {
+    return { ok: false, error: `${what} must be between ${HR_MIN} and ${HR_MAX} bpm` };
   }
   return { ok: true, value };
 }
@@ -106,6 +129,18 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
         if (isPowerAverage(value)) next.powerAverageSec = value;
         else errors[key] = `powerAverageSec must be one of ${POWER_AVERAGE_OPTIONS.join(', ')}`;
         break;
+      case 'restingHr': {
+        const result = validateHeartRate(value, 'Resting heart rate');
+        if (result.ok) next.restingHr = result.value;
+        else errors[key] = result.error;
+        break;
+      }
+      case 'maxHr': {
+        const result = validateHeartRate(value, 'Max heart rate');
+        if (result.ok) next.maxHr = result.value;
+        else errors[key] = result.error;
+        break;
+      }
       case 'overlayBounds': {
         if (value === null) {
           next.overlayBounds = null;
@@ -121,6 +156,12 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
     }
   }
 
+  // Checked on the result, so a patch that moves both values together works.
+  if (!errors['restingHr'] && !errors['maxHr'] && next.restingHr >= next.maxHr) {
+    const field = 'restingHr' in patch ? 'restingHr' : 'maxHr';
+    errors[field] = 'Resting heart rate must be below max heart rate';
+  }
+
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, settings: next };
 }
 
@@ -133,6 +174,13 @@ export function parseStoredSettings(raw: unknown): Settings {
   const ftp = validateFtp(stored['ftp']);
   const opacity = validateOverlayOpacity(stored['overlayOpacity']);
   const bounds = validateOverlayBounds(stored['overlayBounds']);
+  const resting = validateHeartRate(stored['restingHr'], 'Resting heart rate');
+  const max = validateHeartRate(stored['maxHr'], 'Max heart rate');
+  // Both or neither: a pair that doesn't make sense falls back to the defaults.
+  const hrPair =
+    resting.ok && max.ok && resting.value < max.value
+      ? { restingHr: resting.value, maxHr: max.value }
+      : { restingHr: DEFAULT_SETTINGS.restingHr, maxHr: DEFAULT_SETTINGS.maxHr };
   return {
     version: SETTINGS_VERSION,
     ftp: ftp.ok ? ftp.value : DEFAULT_SETTINGS.ftp,
@@ -145,5 +193,6 @@ export function parseStoredSettings(raw: unknown): Settings {
     powerAverageSec: isPowerAverage(stored['powerAverageSec'])
       ? stored['powerAverageSec']
       : DEFAULT_SETTINGS.powerAverageSec,
+    ...hrPair,
   };
 }

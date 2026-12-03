@@ -1,9 +1,18 @@
 import { useState } from 'react';
 import { DevicePicker } from './ble/DevicePicker';
+import { HeartRateRangeForm } from './HeartRateRangeForm';
 import type { HeartRateStatus } from './useHeartRate';
 
 /** Connect a heart-rate strap (separate from the trainer: the Neo 2 has no HR). */
-export function HeartRatePanel({ heartRate }: { heartRate: HeartRateStatus }) {
+export function HeartRatePanel({
+  heartRate,
+  restingHr,
+  maxHr,
+}: {
+  heartRate: HeartRateStatus;
+  restingHr: number;
+  maxHr: number;
+}) {
   const { monitor, state, latest } = heartRate;
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +59,7 @@ export function HeartRatePanel({ heartRate }: { heartRate: HeartRateStatus }) {
       </p>
       {picking && <DevicePicker />}
       {error && <p className="error">{error}</p>}
+      <HeartRateRangeForm restingHr={restingHr} maxHr={maxHr} />
     </section>
   );
 }

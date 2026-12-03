@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Workout } from '../workout/types';
-import { graphScale, PowerTrace, powerZone, profileBlocks } from './graph';
+import { graphScale, heartRateFraction, powerZone, profileBlocks, TimelineTrace } from './graph';
 
 describe('powerZone', () => {
   it.each([
@@ -73,9 +73,9 @@ describe('graphScale', () => {
   });
 });
 
-describe('PowerTrace', () => {
+describe('TimelineTrace', () => {
   it('keeps one value per whole second, the latest winning', () => {
-    const t = new PowerTrace();
+    const t = new TimelineTrace();
     t.add(0.2, 100);
     t.add(0.7, 110);
     t.add(1.1, 120);
@@ -86,7 +86,7 @@ describe('PowerTrace', () => {
   });
 
   it('ignores negative positions and non-finite watts', () => {
-    const t = new PowerTrace();
+    const t = new TimelineTrace();
     t.add(-1, 100);
     t.add(Number.NaN, 100);
     t.add(2, Number.POSITIVE_INFINITY);
@@ -94,7 +94,7 @@ describe('PowerTrace', () => {
   });
 
   it('clears', () => {
-    const t = new PowerTrace();
+    const t = new TimelineTrace();
     t.add(1, 100);
     t.clear();
     expect(t.points()).toEqual([]);
@@ -102,7 +102,7 @@ describe('PowerTrace', () => {
 
   describe('segments', () => {
     it('uses per-second points when they fit the width', () => {
-      const t = new PowerTrace();
+      const t = new TimelineTrace();
       [0, 1, 2].forEach((s) => t.add(s, 100 + s));
       expect(t.segments(60, 300)).toEqual([
         [
@@ -114,7 +114,7 @@ describe('PowerTrace', () => {
     });
 
     it('averages into slices when there are more seconds than columns', () => {
-      const t = new PowerTrace();
+      const t = new TimelineTrace();
       for (let s = 0; s < 40; s++) t.add(s, s < 10 ? 100 : 200);
       // 100 s over 10 columns: 10 s slices, plotted at their middles.
       expect(t.segments(100, 10)).toEqual([
@@ -128,7 +128,7 @@ describe('PowerTrace', () => {
     });
 
     it('breaks the line over a skipped section but not a missed sample', () => {
-      const t = new PowerTrace();
+      const t = new TimelineTrace();
       [0, 1, 3, 4, 20, 21].forEach((s) => t.add(s, 150));
       const segs = t.segments(60, 300);
       expect(segs.map((seg) => seg.map(([s]) => s))).toEqual([
@@ -138,12 +138,30 @@ describe('PowerTrace', () => {
     });
 
     it('drops points past the end and handles degenerate sizes', () => {
-      const t = new PowerTrace();
+      const t = new TimelineTrace();
       t.add(5, 100);
       t.add(70, 100);
       expect(t.segments(60, 300)).toEqual([[[5, 100]]]);
       expect(t.segments(0, 300)).toEqual([]);
       expect(t.segments(60, 0)).toEqual([]);
     });
+  });
+});
+
+describe('heartRateFraction', () => {
+  it('maps resting HR to the bottom and max HR to the top', () => {
+    expect(heartRateFraction(50, 50, 170)).toBe(0);
+    expect(heartRateFraction(110, 50, 170)).toBe(0.5);
+    expect(heartRateFraction(170, 50, 170)).toBe(1);
+  });
+
+  it('clamps values outside the range to the edges', () => {
+    expect(heartRateFraction(40, 50, 170)).toBe(0);
+    expect(heartRateFraction(190, 50, 170)).toBe(1);
+  });
+
+  it('is 0 for a range that makes no sense', () => {
+    expect(heartRateFraction(100, 170, 50)).toBe(0);
+    expect(heartRateFraction(100, 60, 60)).toBe(0);
   });
 });

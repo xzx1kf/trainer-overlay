@@ -35,7 +35,11 @@ export function App() {
             workout={loaded?.workout ?? null}
             heartRate={heartRate.latest}
           />
-          <HeartRatePanel heartRate={heartRate} />
+          <HeartRatePanel
+            heartRate={heartRate}
+            restingHr={settings.restingHr}
+            maxHr={settings.maxHr}
+          />
         </>
       )}
       {info && (

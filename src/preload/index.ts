@@ -6,7 +6,9 @@ import {
   type BluetoothDeviceInfo,
   type OverlayFrame,
   type OverlayStatus,
+  type RideCommand,
   type TrainerOverlayApi,
+  type WorkoutFile,
 } from './api';
 
 /** Subscribe to a main -> renderer channel, passing on only the payload. */
@@ -71,6 +73,13 @@ const api: TrainerOverlayApi = {
     onStatus: (listener) => subscribe<OverlayStatus>(IpcChannel.overlayStatus, listener),
     publish: (frame) => ipcRenderer.send(IpcChannel.publishOverlayFrame, frame),
     onFrame: (listener) => subscribe<OverlayFrame>(IpcChannel.overlayFrame, listener),
+  },
+  workout: {
+    openFile: () => ipcRenderer.invoke(IpcChannel.openWorkoutFile) as Promise<WorkoutFile | null>,
+  },
+  ride: {
+    sendCommand: (command) => ipcRenderer.send(IpcChannel.sendRideCommand, command),
+    onCommand: (listener) => subscribe<RideCommand>(IpcChannel.rideCommand, listener),
   },
 };
 

@@ -1,0 +1,131 @@
+import { useState, type DragEvent } from 'react';
+import {
+  formatDuration,
+  loadWorkoutFile,
+  summarizeWorkout,
+  type Workout,
+  type WorkoutLoad,
+} from '../../core';
+import { MAX_WORKOUT_FILE_BYTES } from '../../preload/api';
+import { sampleWorkout } from './sampleWorkout';
+import { WorkoutPreview } from './WorkoutPreview';
+
+export type LoadedWorkout = Extract<WorkoutLoad, { ok: true }>;
+
+/** One line: duration, estimated IF/TSS, and what the estimate leaves out. */
+function SummaryLine({ workout }: { workout: Workout }) {
+  const s = summarizeWorkout(workout);
+  const parts = [formatDuration(s.totalSec), `${s.stepCount} steps`];
+  if (s.intensityFactor !== undefined && s.tss !== undefined) {
+    parts.push(`IF ${s.intensityFactor.toFixed(2)}`, `TSS ≈ ${Math.round(s.tss)}`);
+  }
+  const unestimated = s.heartRateSec + s.freeSec;
+  return (
+    <p>
+      {parts.join(' · ')}
+      {unestimated > 0 && (
+        <span className="muted">
+          {' '}
+          (estimate excludes {formatDuration(unestimated)} of HR / free-ride steps)
+        </span>
+      )}
+    </p>
+  );
+}
+
+/**
+ * Open a workout: file dialog, drag-and-drop, or the built-in sample. Shows
+ * what will be ridden, or why a file couldn't be used.
+ */
+export function WorkoutPanel({
+  loaded,
+  onLoaded,
+  ftp,
+}: {
+  loaded: LoadedWorkout | null;
+  onLoaded: (loaded: LoadedWorkout) => void;
+  ftp: number;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  function accept(result: WorkoutLoad) {
+    if (result.ok) {
+      setError(null);
+      onLoaded(result);
+    } else {
+      // Keep whatever was open before; just say why this one didn't load.
+      setError(result.error);
+    }
+  }
+
+  async function openDialog() {
+    setError(null);
+    try {
+      const file = await window.api.workout.openFile();
+      if (file) accept(loadWorkoutFile(file.fileName, file.text));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function onDrop(event: DragEvent) {
+    event.preventDefault();
+    setDragging(false);
+    const file = event.dataTransfer.files[0];
+    if (!file) return;
+    if (file.size > MAX_WORKOUT_FILE_BYTES) {
+      setError(`${file.name} is too large for a workout file (${file.size} bytes).`);
+      return;
+    }
+    accept(loadWorkoutFile(file.name, await file.text()));
+  }
+
+  return (
+    <section
+      className={dragging ? 'workout-panel dragging' : 'workout-panel'}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => void onDrop(e)}
+    >
+      <h2>Workout</h2>
+      <div className="row">
+        <button onClick={() => void openDialog()}>Open .zwo…</button>
+        <span className="muted">or drop a .zwo file here</span>
+        <button
+          className="link"
+          onClick={() =>
+            accept({ ok: true, fileName: '(sample)', workout: sampleWorkout, warnings: [] })
+          }
+        >
+          use the sample workout
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+
+      {loaded ? (
+        <>
+          <SummaryLine workout={loaded.workout} />
+          {loaded.warnings.length > 0 && (
+            <ul className="warnings">
+              {loaded.warnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          )}
+          {loaded.workout.description && (
+            <p className="muted description">{loaded.workout.description}</p>
+          )}
+          <WorkoutPreview workout={loaded.workout} ftp={ftp} />
+          <p className="muted">From {loaded.fileName}</p>
+        </>
+      ) : (
+        <p className="muted">No workout open.</p>
+      )}
+    </section>
+  );
+}

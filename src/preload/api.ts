@@ -38,7 +38,24 @@ export const IpcChannel = {
   publishOverlayFrame: 'overlay:publish',
   /** Main -> overlay window: live data to show. */
   overlayFrame: 'overlay:frame',
+  /** Renderer -> main: show an open-file dialog and return the chosen workout file. */
+  openWorkoutFile: 'workout:open',
+  /** Overlay -> main: a ride control was clicked. */
+  sendRideCommand: 'ride:send-command',
+  /** Main -> main window: run a ride control (from the overlay or a global shortcut). */
+  rideCommand: 'ride:command',
 } as const;
+
+/** Ride controls that can come from the overlay or a global shortcut. */
+export const RIDE_COMMANDS = ['togglePause', 'skipForward', 'skipBack'] as const;
+export type RideCommand = (typeof RIDE_COMMANDS)[number];
+
+export function isRideCommand(value: unknown): value is RideCommand {
+  return (RIDE_COMMANDS as readonly unknown[]).includes(value);
+}
+
+/** Largest workout file we read: real .zwo files are a few kB. */
+export const MAX_WORKOUT_FILE_BYTES = 1024 * 1024;
 
 export interface AppInfo {
   name: string;
@@ -85,6 +102,8 @@ export interface OverlayStatus {
   clickThrough: boolean;
   /** Global shortcut that toggles click-through, or `null` if it couldn't be registered. */
   clickThroughShortcut: string | null;
+  /** Global shortcuts for ride controls; `null` where one couldn't be registered. */
+  rideShortcuts: Record<RideCommand, string | null>;
 }
 
 /** Live data the main window publishes for the overlay to show. */
@@ -129,10 +148,29 @@ export interface OverlayApi {
   onFrame(listener: (frame: OverlayFrame) => void): () => void;
 }
 
+export interface WorkoutFile {
+  fileName: string;
+  text: string;
+}
+
+export interface WorkoutApi {
+  /** Show an open-file dialog for .zwo files. `null` if cancelled. Rejects for unreadable or oversized files. */
+  openFile(): Promise<WorkoutFile | null>;
+}
+
+export interface RideApi {
+  /** Overlay: ask the main window to run a ride control. */
+  sendCommand(command: RideCommand): void;
+  /** Main window: ride controls from the overlay or global shortcuts. Returns an unsubscribe function. */
+  onCommand(listener: (command: RideCommand) => void): () => void;
+}
+
 export interface TrainerOverlayApi {
   getAppInfo(): Promise<AppInfo>;
   settings: SettingsApi;
   bluetooth: BluetoothApi;
   lifecycle: LifecycleApi;
   overlay: OverlayApi;
+  workout: WorkoutApi;
+  ride: RideApi;
 }

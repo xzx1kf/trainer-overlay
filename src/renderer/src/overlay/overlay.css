@@ -50,6 +50,12 @@ html.overlay-view #root {
   text-overflow: ellipsis;
 }
 
+.overlay .handle .controls {
+  display: flex;
+  gap: 0.1rem;
+}
+
+.overlay .handle .controls button,
 .overlay .handle .close {
   -webkit-app-region: no-drag;
   border: none;
@@ -60,6 +66,7 @@ html.overlay-view #root {
   padding: 0 0.25rem;
 }
 
+.overlay .handle .controls button:hover,
 .overlay .handle .close:hover {
   color: #fff;
 }

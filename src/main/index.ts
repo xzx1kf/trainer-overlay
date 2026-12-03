@@ -1,6 +1,16 @@
-import { join } from 'node:path';
-import { app, BrowserWindow, globalShortcut, ipcMain, shell } from 'electron';
-import { IpcChannel, type AppInfo, type OverlayFrame } from '../preload/api';
+import { readFile, stat } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, shell } from 'electron';
+import {
+  IpcChannel,
+  isRideCommand,
+  MAX_WORKOUT_FILE_BYTES,
+  RIDE_COMMANDS,
+  type AppInfo,
+  type OverlayFrame,
+  type RideCommand,
+  type WorkoutFile,
+} from '../preload/api';
 import { attachBluetoothPicker, registerBluetoothIpc } from './bluetooth-picker';
 import { guardWindowClose } from './close-guard';
 import { OverlayWindow } from './overlay-window';
@@ -10,6 +20,23 @@ const PRELOAD = join(import.meta.dirname, '../preload/index.cjs');
 
 /** Toggles click-through on the overlay. Ctrl+Alt+O: unused by browsers and video apps. */
 const CLICK_THROUGH_SHORTCUT = 'Control+Alt+O';
+
+/**
+ * Global ride controls, usable while a fullscreen video has focus. Letters
+ * rather than arrows: some graphics drivers rotate the screen on Ctrl+Alt+arrow.
+ */
+const RIDE_SHORTCUTS: Record<RideCommand, string> = {
+  togglePause: 'Control+Alt+P',
+  skipForward: 'Control+Alt+N',
+  skipBack: 'Control+Alt+B',
+};
+
+/** The main window: owns the trainer connection and the ride. */
+let mainWindow: BrowserWindow | null = null;
+
+function sendRideCommand(command: RideCommand): void {
+  mainWindow?.webContents.send(IpcChannel.rideCommand, command);
+}
 
 /** Load the renderer; `view` picks a page other than the main window (e.g. 'overlay'). */
 function loadRenderer(win: BrowserWindow, view?: string): void {
@@ -37,6 +64,8 @@ function createMainWindow(): BrowserWindow {
   });
 
   win.once('ready-to-show', () => win.show());
+  // A file dropped outside the drop zone would otherwise replace the app's page.
+  win.webContents.on('will-navigate', (event) => event.preventDefault());
   attachBluetoothPicker(win);
   guardWindowClose(win);
 
@@ -81,6 +110,30 @@ function registerIpc(settings: SettingsStore, overlay: OverlayWindow): void {
     if (typeof visible === 'boolean') overlay.setVisible(visible);
   });
   ipcMain.handle(IpcChannel.getOverlayStatus, () => overlay.status);
+  ipcMain.handle(IpcChannel.openWorkoutFile, async (event): Promise<WorkoutFile | null> => {
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const options = {
+      title: 'Open workout',
+      filters: [{ name: 'Zwift workout (.zwo)', extensions: ['zwo'] }],
+      properties: ['openFile' as const],
+    };
+    const result = owner
+      ? await dialog.showOpenDialog(owner, options)
+      : await dialog.showOpenDialog(options);
+    const path = result.filePaths[0];
+    if (result.canceled || !path) return null;
+    const { size } = await stat(path);
+    if (size > MAX_WORKOUT_FILE_BYTES) {
+      throw new Error(`${basename(path)} is too large for a workout file (${size} bytes)`);
+    }
+    return { fileName: basename(path), text: await readFile(path, 'utf8') };
+  });
+
+  // Ride controls clicked in the overlay run in the main window, which owns the ride.
+  ipcMain.on(IpcChannel.sendRideCommand, (_event, command: unknown) => {
+    if (isRideCommand(command)) sendRideCommand(command);
+  });
+
   // Live data is passed through untouched; the overlay only displays it.
   ipcMain.on(IpcChannel.publishOverlayFrame, (_event, frame: OverlayFrame) => {
     overlay.forward(frame);
@@ -109,8 +162,21 @@ void app.whenReady().then(async () => {
       : null,
   );
 
+  const registered = {} as Record<RideCommand, string | null>;
+  for (const command of RIDE_COMMANDS) {
+    const accelerator = RIDE_SHORTCUTS[command];
+    registered[command] = globalShortcut.register(accelerator, () => sendRideCommand(command))
+      ? accelerator
+      : null;
+  }
+  overlay.setRideShortcuts(registered);
+
+  mainWindow = createMainWindow();
   // The overlay belongs to the main window: it goes when the main window does.
-  createMainWindow().on('closed', () => overlay.destroy());
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+    overlay.destroy();
+  });
 });
 
 app.on('will-quit', () => globalShortcut.unregisterAll());

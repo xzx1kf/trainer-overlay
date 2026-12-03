@@ -1,6 +1,11 @@
 import { BrowserWindow, screen } from 'electron';
 import { OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, placeOverlay, type Settings } from '../core';
-import { IpcChannel, type OverlayFrame, type OverlayStatus } from '../preload/api';
+import {
+  IpcChannel,
+  type OverlayFrame,
+  type OverlayStatus,
+  type RideCommand,
+} from '../preload/api';
 
 export interface OverlayWindowOptions {
   preload: string;
@@ -30,6 +35,11 @@ export class OverlayWindow {
   private visible = false;
   private clickThrough = false;
   private shortcut: string | null = null;
+  private rideShortcuts: Record<RideCommand, string | null> = {
+    togglePause: null,
+    skipForward: null,
+    skipBack: null,
+  };
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   /** Latest live data, replayed to the overlay when its page (re)loads. */
   private lastFrame: OverlayFrame | null = null;
@@ -41,12 +51,19 @@ export class OverlayWindow {
       visible: this.visible,
       clickThrough: this.clickThrough,
       clickThroughShortcut: this.shortcut,
+      rideShortcuts: this.rideShortcuts,
     };
   }
 
   /** Record which global shortcut toggles click-through (for display). */
   setShortcut(accelerator: string | null): void {
     this.shortcut = accelerator;
+    this.notify();
+  }
+
+  /** Record the ride-control shortcuts that were registered (for display). */
+  setRideShortcuts(shortcuts: Record<RideCommand, string | null>): void {
+    this.rideShortcuts = shortcuts;
     this.notify();
   }
 
@@ -123,6 +140,8 @@ export class OverlayWindow {
     // to within 1 px of rounding, which settles after one save.
     win.setBounds(this.placement(settings));
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    // Never navigate away from the overlay page (e.g. a file dropped on it).
+    win.webContents.on('will-navigate', (event) => event.preventDefault());
     win.on('moved', () => this.scheduleSave());
     win.on('resized', () => this.scheduleSave());
     win.on('closed', () => {

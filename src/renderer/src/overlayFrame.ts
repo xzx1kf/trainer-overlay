@@ -14,7 +14,6 @@ export function buildOverlayFrame(
   trainer: Trainer,
   state: ConnectionState,
   latest: TrainerData | null,
-  workout: Workout,
   ftp: number,
   ride: RideView | null,
 ): OverlayFrame {
@@ -28,11 +27,11 @@ export function buildOverlayFrame(
     },
     ride: ride && {
       id: ride.id,
-      workout,
+      workout: ride.workout,
       ftp,
-      workoutName: workout.name,
+      workoutName: ride.workout.name,
       state: ride.snapshot.state,
-      stepLabel: stepLabel(ride.snapshot, workout),
+      stepLabel: stepLabel(ride.snapshot, ride.workout),
       elapsedSec: ride.snapshot.elapsedSec,
       positionSec: ride.snapshot.positionSec,
       lapElapsedSec: ride.snapshot.lapElapsedSec,

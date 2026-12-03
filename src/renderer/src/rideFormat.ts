@@ -36,12 +36,14 @@ export function describeErg(mode: ErgMode): { text: string; short: string; off: 
         ? { text: 'Paused · trainer unchanged', short: 'Paused', off: false }
         : { text: `Paused · ERG ${mode.watts} W`, short: 'Paused', off: false };
     case 'released': {
-      const why = {
-        heartRate: ['heart-rate step, ride to the target', 'ERG off · HR'],
-        free: ['free ride', 'ERG off · free'],
-        finished: ['workout finished', 'Finished'],
-      }[mode.reason];
-      return { text: `ERG off: ${why[0]}`, short: why[1], off: true };
+      const [long, short] = (
+        {
+          heartRate: ['heart-rate step, ride to the target', 'ERG off · HR'],
+          free: ['free ride', 'ERG off · free'],
+          finished: ['workout finished', 'Finished'],
+        } as const
+      )[mode.reason];
+      return { text: `ERG off: ${long}`, short, off: true };
     }
   }
 }

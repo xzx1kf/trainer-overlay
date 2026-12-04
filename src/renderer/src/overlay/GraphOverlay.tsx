@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { DEFAULT_SETTINGS, TimelineTrace, type Settings } from '../../../core';
+import {
+  DEFAULT_SETTINGS,
+  OVERLAY_THEME_SPECS,
+  TimelineTrace,
+  type OverlayTheme,
+  type Settings,
+} from '../../../core';
 import type { OverlayFrame } from '../../../preload/api';
 import { WorkoutGraph } from '../graph/WorkoutGraph';
 import { describeErg } from '../rideFormat';
@@ -10,7 +16,7 @@ type HrRange = Pick<Settings, 'restingHr' | 'maxHr'>;
  * The graph overlay: the workout profile with live power, heart rate and the
  * progress cursor. Records its own traces from the live frames.
  */
-export function GraphOverlay({ frame }: { frame: OverlayFrame }) {
+export function GraphOverlay({ frame, theme }: { frame: OverlayFrame; theme: OverlayTheme }) {
   const [trace] = useState(() => new TimelineTrace());
   const [hrTrace] = useState(() => new TimelineTrace());
   const [traceVersion, setTraceVersion] = useState(0);
@@ -75,6 +81,7 @@ export function GraphOverlay({ frame }: { frame: OverlayFrame }) {
           hrTrace={hrTrace}
           hrRange={hrRange}
           traceVersion={traceVersion}
+          lines={OVERLAY_THEME_SPECS[theme].graph}
         />
         <span className={erg.off ? 'step-label erg-off' : 'step-label'}>
           {erg.off ? erg.short : (ride.stepLabel ?? ride.state)}

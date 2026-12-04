@@ -12,6 +12,12 @@ import {
   type OverlayPanel,
   type Rect,
 } from '../overlay/geometry';
+import {
+  DEFAULT_OVERLAY_THEME,
+  isOverlayTheme,
+  OVERLAY_THEMES,
+  type OverlayTheme,
+} from '../overlay/themes';
 
 /**
  * Bump when the stored shape changes incompatibly, and teach
@@ -40,6 +46,8 @@ export interface Settings {
   useSimulatedTrainer: boolean;
   /** The overlay windows: the workout graph and the metrics. */
   overlays: Record<OverlayPanel, OverlayPanelSettings>;
+  /** How the overlay windows look (#46). */
+  overlayTheme: OverlayTheme;
   /** Power shown in the overlay: averaged over this many seconds, or 0 for instant. */
   powerAverageSec: PowerAverageSec;
   /** Resting heart rate in whole bpm: the bottom of the graph's HR scale. */
@@ -79,6 +87,7 @@ export const DEFAULT_SETTINGS: Settings = {
     graph: { enabled: true, opacity: OVERLAY_DEFAULT_OPACITY, bounds: null },
     metrics: { enabled: true, opacity: OVERLAY_DEFAULT_OPACITY, bounds: null },
   },
+  overlayTheme: DEFAULT_OVERLAY_THEME,
   powerAverageSec: 3,
   restingHr: 50,
   maxHr: 180,
@@ -142,6 +151,10 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
       case 'useSimulatedTrainer':
         if (typeof value === 'boolean') next.useSimulatedTrainer = value;
         else errors[key] = 'useSimulatedTrainer must be true or false';
+        break;
+      case 'overlayTheme':
+        if (isOverlayTheme(value)) next.overlayTheme = value;
+        else errors[key] = `overlayTheme must be one of ${OVERLAY_THEMES.join(', ')}`;
         break;
       case 'overlays':
         next.overlays = applyOverlaysPatch(next.overlays, value, errors);
@@ -288,6 +301,9 @@ export function parseStoredSettings(raw: unknown): Settings {
         ? stored['useSimulatedTrainer']
         : DEFAULT_SETTINGS.useSimulatedTrainer,
     overlays: parseStoredOverlays(stored),
+    overlayTheme: isOverlayTheme(stored['overlayTheme'])
+      ? stored['overlayTheme']
+      : DEFAULT_SETTINGS.overlayTheme,
     powerAverageSec: isPowerAverage(stored['powerAverageSec'])
       ? stored['powerAverageSec']
       : DEFAULT_SETTINGS.powerAverageSec,

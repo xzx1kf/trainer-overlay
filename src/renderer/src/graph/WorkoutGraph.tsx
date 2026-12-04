@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  OVERLAY_THEME_SPECS,
   graphScale,
   heartRateFraction,
   NON_POWER_BLOCK_HEIGHT,
   profileBlocks,
+  type OverlayThemeSpec,
   type TimelineTrace,
   type PowerZone,
   type Workout,
@@ -67,6 +69,8 @@ export interface WorkoutGraphProps {
   hrRange?: { restingHr: number; maxHr: number };
   /** Bump to redraw after a trace changed (they are mutated in place). */
   traceVersion?: number;
+  /** Line widths from the overlay theme (#46). Default: Classic. */
+  lines?: OverlayThemeSpec['graph'];
   className?: string;
 }
 
@@ -84,6 +88,7 @@ export function WorkoutGraph({
   hrTrace,
   hrRange,
   traceVersion = 0,
+  lines = OVERLAY_THEME_SPECS.classic.graph,
   className,
 }: WorkoutGraphProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -146,7 +151,7 @@ export function WorkoutGraph({
         ctx,
         trace.segments(totalSec, width),
         ([sec, watts]) => [scale.x(sec), Math.max(0, scale.y(watts / ftp))],
-        { colour: TRACE_COLOUR, width: 1.5 },
+        { colour: TRACE_COLOUR, width: lines.powerLine },
       );
     }
 
@@ -157,20 +162,20 @@ export function WorkoutGraph({
         scale.x(sec),
         1 + (1 - heartRateFraction(bpm, hrRange.restingHr, hrRange.maxHr)) * (height - 2),
       ];
-      strokeSegments(ctx, segments, toPixel, { colour: HR_LINE_OUTLINE, width: 3.5 });
-      strokeSegments(ctx, segments, toPixel, { colour: HR_LINE_COLOUR, width: 1.5 });
+      strokeSegments(ctx, segments, toPixel, { colour: HR_LINE_OUTLINE, width: lines.hrLine + 2 });
+      strokeSegments(ctx, segments, toPixel, { colour: HR_LINE_COLOUR, width: lines.hrLine });
     }
 
     if (positionSec !== null && totalSec > 0) {
       const x = Math.round(scale.x(Math.min(positionSec, totalSec))) + 0.5;
       ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = lines.cursor;
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, height);
       ctx.stroke();
     }
-  }, [layer, size, workout, ftp, positionSec, trace, hrTrace, hrRange, traceVersion]);
+  }, [layer, size, workout, ftp, positionSec, trace, hrTrace, hrRange, traceVersion, lines]);
 
   return <canvas ref={canvasRef} className={className} />;
 }

@@ -4,7 +4,10 @@ import {
   OVERLAY_OPACITY_MIN,
   OVERLAY_PANEL_SPECS,
   OVERLAY_PANELS,
+  OVERLAY_THEME_SPECS,
+  OVERLAY_THEMES,
   type OverlayPanel,
+  type OverlayTheme,
   type PowerAverageSec,
   type Settings,
 } from '../../core';
@@ -13,9 +16,11 @@ import type { OverlayStatus } from '../../preload/api';
 /** Show/hide each overlay window, set its opacity, and reset positions. */
 export function OverlayControls({
   overlays,
+  theme,
   powerAverageSec,
 }: {
   overlays: Settings['overlays'];
+  theme: OverlayTheme;
   powerAverageSec: PowerAverageSec;
 }) {
   const [status, setStatus] = useState<OverlayStatus | null>(null);
@@ -64,6 +69,23 @@ export function OverlayControls({
   return (
     <section className="overlay-controls">
       <h2>Overlays</h2>
+      <div className="row">
+        <label htmlFor="overlay-theme">Theme</label>
+        <select
+          id="overlay-theme"
+          value={theme}
+          onChange={(e) =>
+            void window.api.settings.update({ overlayTheme: e.target.value as OverlayTheme })
+          }
+        >
+          {OVERLAY_THEMES.map((t) => (
+            <option key={t} value={t}>
+              {OVERLAY_THEME_SPECS[t].title}
+            </option>
+          ))}
+        </select>
+        <span className="muted">{OVERLAY_THEME_SPECS[theme].description}</span>
+      </div>
       {OVERLAY_PANELS.map(row)}
       <div className="row">
         <button

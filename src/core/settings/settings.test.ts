@@ -278,6 +278,25 @@ describe('intervalsAutoUpload', () => {
   });
 });
 
+describe('overlayTheme', () => {
+  it('defaults to classic, including for files saved before themes existed', () => {
+    expect(DEFAULT_SETTINGS.overlayTheme).toBe('classic');
+    expect(parseStoredSettings({ ftp: 250 }).overlayTheme).toBe('classic');
+    expect(parseStoredSettings({ overlayTheme: 'neon' }).overlayTheme).toBe('classic');
+  });
+
+  it('switches theme and rejects unknown ones', () => {
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { overlayTheme: 'bold' })).toEqual({
+      ok: true,
+      settings: { ...DEFAULT_SETTINGS, overlayTheme: 'bold' },
+    });
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { overlayTheme: 'neon' })).toEqual({
+      ok: false,
+      errors: { overlayTheme: 'overlayTheme must be one of classic, bold' },
+    });
+  });
+});
+
 describe('parseStoredSettings', () => {
   it('keeps valid stored values', () => {
     const stored = {
@@ -296,6 +315,7 @@ describe('parseStoredSettings', () => {
           bounds: { x: -1500, y: 40, width: 400, height: 150 },
         },
       },
+      overlayTheme: 'bold',
       powerAverageSec: 0,
       restingHr: 48,
       maxHr: 172,
@@ -310,6 +330,7 @@ describe('parseStoredSettings', () => {
       ftp: 285,
       useSimulatedTrainer: false,
       overlays: DEFAULT_SETTINGS.overlays,
+      overlayTheme: 'classic',
       powerAverageSec: 3,
       restingHr: 50,
       maxHr: 180,
@@ -329,6 +350,7 @@ describe('parseStoredSettings', () => {
       ftp: 285,
       useSimulatedTrainer: false,
       overlays: DEFAULT_SETTINGS.overlays,
+      overlayTheme: 'classic',
       powerAverageSec: 3,
       restingHr: 50,
       maxHr: 180,
@@ -353,6 +375,7 @@ describe('parseStoredSettings', () => {
       ftp: 230,
       useSimulatedTrainer: false,
       overlays: DEFAULT_SETTINGS.overlays,
+      overlayTheme: 'classic',
       powerAverageSec: 3,
       restingHr: 50,
       maxHr: 180,

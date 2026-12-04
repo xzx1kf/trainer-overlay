@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { OVERLAY_PANEL_SPECS, type OverlayPanel } from '../../../core';
+import {
+  DEFAULT_OVERLAY_THEME,
+  OVERLAY_PANEL_SPECS,
+  type OverlayPanel,
+  type OverlayTheme,
+} from '../../../core';
 import type { OverlayFrame, OverlayStatus } from '../../../preload/api';
 import { GraphOverlay } from './GraphOverlay';
 import { MetricsOverlay } from './MetricsOverlay';
@@ -13,6 +18,16 @@ import './overlay.css';
 export function Overlay({ panel }: { panel: OverlayPanel }) {
   const [frame, setFrame] = useState<OverlayFrame | null>(null);
   const [status, setStatus] = useState<OverlayStatus | null>(null);
+  const [theme, setTheme] = useState<OverlayTheme>(DEFAULT_OVERLAY_THEME);
+
+  // The theme (#46): overlay.css styles html.overlay-view[data-theme=…].
+  useEffect(() => {
+    void window.api.settings.get().then((s) => setTheme(s.overlayTheme));
+    return window.api.settings.onChanged((s) => setTheme(s.overlayTheme));
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset['theme'] = theme;
+  }, [theme]);
 
   useEffect(() => window.api.overlay.onFrame(setFrame), []);
   // Each window gets its own title, so Windows (and tools) can tell them apart.
@@ -65,7 +80,7 @@ export function Overlay({ panel }: { panel: OverlayPanel }) {
       )}
       {frame ? (
         panel === 'graph' ? (
-          <GraphOverlay frame={frame} />
+          <GraphOverlay frame={frame} theme={theme} />
         ) : (
           <MetricsOverlay frame={frame} />
         )

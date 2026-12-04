@@ -1,4 +1,4 @@
-import { formatDuration, formatInteger, MISSING } from '../../../core';
+import { formatDuration, formatInteger, MISSING, powerZone } from '../../../core';
 import type { OverlayFrame } from '../../../preload/api';
 
 type Ride = NonNullable<OverlayFrame['ride']>;
@@ -55,9 +55,11 @@ export function MetricsPanel({
 }) {
   const ride = frame.ride;
   const target = targetCell(ride);
+  // The current power zone, during a ride; themes may colour the power tile by it.
+  const zone = ride && powerW !== undefined && ride.ftp > 0 ? powerZone(powerW / ride.ftp) : null;
   return (
     <div className="metrics-panel">
-      <div className="power-cell">
+      <div className="power-cell" data-zone={zone ?? undefined}>
         <span className="value">{formatInteger(powerW)}</span>
         <span className="label">{powerLabel}</span>
       </div>

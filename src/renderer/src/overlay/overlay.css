@@ -341,3 +341,21 @@ html.overlay-view[data-theme='bold'] .power-cell[data-zone='5'] {
 html.overlay-view[data-theme='bold'] .power-cell[data-zone='6'] {
   --power-bg: var(--zone-6);
 }
+
+/* Bold HUD in a narrow metrics window (the 200 px minimum): tighter tiles,
+   so every value still fits beside the power tile. */
+@media (max-width: 260px) {
+  html.overlay-view[data-theme='bold'] {
+    --tile-padding: 0.05rem 0.2rem;
+    --grid-gap: 0.15rem;
+    --label-spacing: 0.02em;
+  }
+
+  html.overlay-view[data-theme='bold'] .metrics-panel {
+    gap: 0.3rem;
+  }
+
+  html.overlay-view[data-theme='bold'] .metrics-panel .power-cell {
+    padding: 0.1rem 0.25rem;
+  }
+}

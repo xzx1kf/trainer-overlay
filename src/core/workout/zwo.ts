@@ -3,7 +3,7 @@
  * others) into the format-agnostic {@link Workout} model.
  */
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
-import type { Step, Target, Workout } from './types';
+import type { HeartRateTarget, Step, Target, Workout } from './types';
 
 export type ZwoErrorCode =
   /** Not well-formed XML. `line` and `col` point at the problem. */
@@ -41,6 +41,16 @@ export interface ZwoParseResult {
  * alternating on/off steps. Element and attribute names are matched
  * case-insensitively. `textevent`s are ignored. Unsupported elements are
  * skipped and listed in `warnings`.
+ *
+ * Heart-rate targets are an extension of ours (#47); .zwo has none, and other
+ * apps ignore these attributes:
+ *
+ * - `SteadyState`: `HeartRate="140"` (bpm) or `HeartRateLthr="0.95"`
+ *   (fraction of LTHR). Either replaces `Power`, which may still be given
+ *   for other apps.
+ * - `IntervalsT`: `OnHeartRate` / `OffHeartRate` (bpm) or
+ *   `OnHeartRateLthr` / `OffHeartRateLthr`, replacing `OnPower` / `OffPower`
+ *   the same way.
  *
  * @throws {ZwoParseError} for malformed XML, a document that isn't a
  *   workout, or a step with missing or invalid attributes.
@@ -120,6 +130,8 @@ export function parseZwo(xml: string): ZwoParseResult {
 }
 
 function steadyTarget(attrs: Attributes): Target {
+  const heartRate = heartRateTarget(attrs, '');
+  if (heartRate) return heartRate;
   // Some generators write SteadyState with PowerLow/PowerHigh instead of Power.
   // Without either, report the standard `Power` as missing.
   if (attrs.has('Power') || !(attrs.has('PowerLow') || attrs.has('PowerHigh'))) {
@@ -134,8 +146,14 @@ function expandIntervals(attrs: Attributes): Step[] {
   const repeat = attrs.count('Repeat');
   const onSec = attrs.duration('OnDuration');
   const offSec = attrs.duration('OffDuration');
-  const onPower = attrs.fraction('OnPower');
-  const offPower = attrs.fraction('OffPower');
+  const onTarget: Target = heartRateTarget(attrs, 'On') ?? {
+    kind: 'power',
+    ftpFraction: attrs.fraction('OnPower'),
+  };
+  const offTarget: Target = heartRateTarget(attrs, 'Off') ?? {
+    kind: 'power',
+    ftpFraction: attrs.fraction('OffPower'),
+  };
   const onCadence = attrs.optionalNumber('Cadence');
   const offCadence = attrs.optionalNumber('CadenceResting');
 
@@ -143,20 +161,48 @@ function expandIntervals(attrs: Attributes): Step[] {
   for (let i = 1; i <= repeat; i++) {
     steps.push({
       durationSec: onSec,
-      target: { kind: 'power', ftpFraction: onPower },
+      target: onTarget,
       label: `Interval ${i}/${repeat}`,
       ...(onCadence !== undefined ? { cadence: onCadence } : {}),
     });
     if (offSec > 0) {
       steps.push({
         durationSec: offSec,
-        target: { kind: 'power', ftpFraction: offPower },
+        target: offTarget,
         label: `Recovery ${i}/${repeat}`,
         ...(offCadence !== undefined ? { cadence: offCadence } : {}),
       });
     }
   }
   return steps;
+}
+
+/** Lowest and highest heart-rate target, bpm. */
+const TARGET_BPM = { min: 30, max: 230 } as const;
+/** Highest heart-rate target as a fraction of LTHR. */
+const MAX_LTHR_FRACTION = 1.5;
+
+/**
+ * Our heart-rate extension: `<prefix>HeartRate` (bpm) or
+ * `<prefix>HeartRateLthr` (LTHR fraction); `undefined` when neither is there.
+ */
+function heartRateTarget(attrs: Attributes, prefix: string): HeartRateTarget | undefined {
+  const bpmName = `${prefix}HeartRate`;
+  const lthrName = `${prefix}HeartRateLthr`;
+  if (attrs.has(bpmName) && attrs.has(lthrName)) {
+    attrs.conflict(bpmName, lthrName);
+  }
+  if (attrs.has(bpmName)) {
+    return { kind: 'heartRate', bpm: attrs.wholeNumber(bpmName, TARGET_BPM.min, TARGET_BPM.max) };
+  }
+  if (attrs.has(lthrName)) {
+    const lthrFraction = attrs.fraction(lthrName);
+    if (!(lthrFraction > 0 && lthrFraction <= MAX_LTHR_FRACTION)) {
+      attrs.fail(lthrName, `a fraction of LTHR above 0 and up to ${MAX_LTHR_FRACTION}`);
+    }
+    return { kind: 'heartRate', lthrFraction };
+  }
+  return undefined;
 }
 
 function withCadence(step: Step, attrs: Attributes): Step {
@@ -196,6 +242,20 @@ class Attributes {
     return value;
   }
 
+  /** A whole number within `min`–`max`. */
+  wholeNumber(name: string, min: number, max: number): number {
+    const value = this.nonNegative(name);
+    if (!Number.isInteger(value) || value < min || value > max) {
+      this.fail(name, `a whole number from ${min} to ${max}`);
+    }
+    return value;
+  }
+
+  /** Two attributes that can't both be given. */
+  conflict(a: string, b: string): never {
+    throw new ZwoParseError('invalid-attribute', `${this.where}: give ${a} or ${b}, not both`);
+  }
+
   optionalNumber(name: string): number | undefined {
     return this.has(name) ? this.nonNegative(name) : undefined;
   }
@@ -210,7 +270,7 @@ class Attributes {
     return value;
   }
 
-  private fail(name: string, expected: string): never {
+  fail(name: string, expected: string): never {
     throw new ZwoParseError(
       'invalid-attribute',
       `${this.where}: ${name}="${this.values.get(name.toLowerCase())}" is not ${expected}`,

@@ -22,6 +22,21 @@ describe('.zwo fixtures', () => {
     expect(workout.steps.at(-1)?.target).toEqual({ kind: 'powerRamp', from: 0.7, to: 0.45 });
   });
 
+  it('hr-10x3m-140bpm: heart-rate intervals with power recoveries', () => {
+    const { workout, warnings } = parseZwo(fixture('hr-10x3m-140bpm.zwo'));
+    expect(warnings).toEqual([]);
+    expect(workout.name).toBe('HR 10x3m @ 140 bpm');
+    // 15 min warm-up + 10 x (3 min at 140 bpm + 1 min at 50 %) + 15 min cool-down
+    expect(workout.steps).toHaveLength(1 + 20 + 1);
+    expect(totalDuration(workout)).toBe(900 + 10 * 240 + 900);
+    expect(workout.steps[0]?.target).toEqual({ kind: 'powerRamp', from: 0.5, to: 0.75 });
+    expect(workout.steps.slice(1, 3)).toEqual([
+      { durationSec: 180, target: { kind: 'heartRate', bpm: 140 }, label: 'Interval 1/10' },
+      { durationSec: 60, target: { kind: 'power', ftpFraction: 0.5 }, label: 'Recovery 1/10' },
+    ]);
+    expect(workout.steps.at(-1)?.target).toEqual({ kind: 'powerRamp', from: 0.7, to: 0.45 });
+  });
+
   it('norwegian-sub-t-10x3m: IntervalsRepeat file from the rider', () => {
     const { workout, warnings } = parseZwo(fixture('norwegian-sub-t-10x3m.zwo'));
     expect(warnings).toEqual([]);

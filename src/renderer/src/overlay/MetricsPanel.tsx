@@ -3,35 +3,50 @@ import type { OverlayFrame } from '../../../preload/api';
 
 type Ride = NonNullable<OverlayFrame['ride']>;
 
+interface TargetCell {
+  label: string;
+  value: string;
+  off?: boolean;
+  warn?: boolean;
+}
+
 /** The target cell: watts in ERG, otherwise why there are none. */
-function targetCell(ride: Ride | null): { value: string; off: boolean } {
-  if (!ride) return { value: MISSING, off: false };
-  const { mode, target } = ride;
+function targetCell(ride: Ride | null): TargetCell {
+  const plain = (value: string): TargetCell => ({ label: 'Target', value });
+  if (!ride) return plain(MISSING);
+  const { mode } = ride;
   switch (mode.kind) {
     case 'idle':
-      return { value: MISSING, off: false };
+      return plain(MISSING);
     case 'erg':
-      return { value: String(mode.watts), off: false };
+      return plain(String(mode.watts));
+    case 'heartRate':
+      // "HR ERG ♥130" over the watts it is holding; without HR, a warning.
+      return {
+        label: `HR ERG ♥${mode.targetBpm}`,
+        value: mode.status === 'noHeartRate' ? `no HR ${mode.watts}` : String(mode.watts),
+        warn: mode.status !== 'tracking',
+      };
     case 'paused':
-      return { value: 'pause', off: false };
+      return plain('pause');
     case 'released':
-      switch (mode.reason) {
-        case 'heartRate': {
-          if (target?.kind !== 'heartRate') return { value: 'HR', off: true };
-          const hr = 'bpm' in target ? target.bpm : `${Math.round(target.lthrFraction * 100)}%`;
-          return { value: `♥${hr}`, off: true };
-        }
-        case 'free':
-          return { value: 'free', off: true };
-        case 'finished':
-          return { value: 'done', off: true };
-      }
+      return { label: 'Target', value: mode.reason === 'free' ? 'free' : 'done', off: true };
   }
 }
 
-function Metric({ label, value, off }: { label: string; value: string; off?: boolean }) {
+function Metric({
+  label,
+  value,
+  off,
+  warn,
+}: {
+  label: string;
+  value: string;
+  off?: boolean;
+  warn?: boolean;
+}) {
   return (
-    <div className={off ? 'metric off' : 'metric'}>
+    <div className={warn ? 'metric warn' : off ? 'metric off' : 'metric'}>
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>
@@ -64,7 +79,7 @@ export function MetricsPanel({
         <span className="label">{powerLabel}</span>
       </div>
       <dl className="metric-grid">
-        <Metric label="Target" value={target.value} off={target.off} />
+        <Metric {...target} />
         <Metric label="RPM" value={formatInteger(frame.data?.cadenceRpm)} />
         <Metric label="BPM" value={formatInteger(frame.data?.heartRateBpm)} />
         <Metric label="Lap" value={ride ? formatDuration(ride.lapElapsedSec) : MISSING} />

@@ -5,6 +5,7 @@ import {
   RideRecorder,
   WorkoutPlayer,
   type ErgMode,
+  type HeartRateErgSettings,
   type LiveData,
   type PlayerSnapshot,
   type Trainer,
@@ -108,7 +109,7 @@ function record(ride: Ride, live: LiveData | null): void {
     state: snapshot.state,
     stepIndex: snapshot.stepIndex,
     data: live,
-    ...(mode.kind === 'erg' ? { targetPowerW: mode.watts } : {}),
+    ...(mode.kind === 'erg' || mode.kind === 'heartRate' ? { targetPowerW: mode.watts } : {}),
   });
 }
 
@@ -146,7 +147,12 @@ function finishAndSave(ride: Ride, onStatus: (status: RideSaveStatus) => void): 
  * belongs to one trainer; switching trainer ends it. Ride controls from the
  * overlay and the global shortcuts arrive via `window.api.ride.onCommand`.
  */
-export function useRide(trainer: Trainer, ftp: number, live: LiveData | null): RideControls {
+export function useRide(
+  trainer: Trainer,
+  ftp: number,
+  heartRateErg: HeartRateErgSettings,
+  live: LiveData | null,
+): RideControls {
   const [ride, setRide] = useState<Ride | null>(null);
   const [tracked, setTracked] = useState<Tracked | null>(null);
   const [lastSave, setLastSave] = useState<RideSaveStatus | null>(null);
@@ -181,6 +187,8 @@ export function useRide(trainer: Trainer, ftp: number, live: LiveData | null): R
     const offClose = window.api.lifecycle.onBeforeClose(() => finishAndSave(current, setLastSave));
     const timer = setInterval(() => {
       player.tick();
+      // Heart-rate ERG steers by this; with no reading it holds the power.
+      erg.updateHeartRate(liveRef.current?.heartRateBpm ?? null);
       step();
       refresh();
     }, TICK_MS);
@@ -199,6 +207,11 @@ export function useRide(trainer: Trainer, ftp: number, live: LiveData | null): R
     current?.erg.setFtp(ftp);
   }, [current, ftp]);
 
+  const { lthr, minFtpFraction, maxFtpFraction } = heartRateErg;
+  useEffect(() => {
+    current?.erg.setHeartRateSettings({ lthr, minFtpFraction, maxFtpFraction });
+  }, [current, lthr, minFtpFraction, maxFtpFraction]);
+
   const view = current && tracked?.ride === current ? tracked : null;
 
   /** Run a ride control and show its effect straight away (called from event handlers). */
@@ -215,7 +228,7 @@ export function useRide(trainer: Trainer, ftp: number, live: LiveData | null): R
     view,
     start(workout) {
       const player = new WorkoutPlayer(workout);
-      const erg = new ErgController({ player, trainer, ftp });
+      const erg = new ErgController({ player, trainer, ftp, heartRate: heartRateErg });
       const recorder = new RideRecorder(workout.name);
       const next: Ride = { id: nextRideId++, trainer, player, erg, recorder };
       setRide(next);

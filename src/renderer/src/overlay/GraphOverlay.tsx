@@ -83,8 +83,16 @@ export function GraphOverlay({ frame, theme }: { frame: OverlayFrame; theme: Ove
           traceVersion={traceVersion}
           lines={OVERLAY_THEME_SPECS[theme].graph}
         />
-        <span className={erg.off ? 'step-label erg-off' : 'step-label'}>
-          {erg.off ? erg.short : (ride.stepLabel ?? ride.state)}
+        <span
+          className={
+            erg.warn ? 'step-label erg-warn' : erg.off ? 'step-label erg-off' : 'step-label'
+          }
+        >
+          {erg.off || erg.warn
+            ? erg.short
+            : ride.mode.kind === 'heartRate'
+              ? [ride.stepLabel, erg.short].filter(Boolean).join(' · ')
+              : (ride.stepLabel ?? ride.state)}
         </span>
       </div>
     </div>

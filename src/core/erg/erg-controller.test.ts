@@ -40,7 +40,7 @@ async function setup(
     sent.push(watts);
     return real(watts);
   });
-  const erg = new ErgController({ player, trainer, ftp: 200, ...rest });
+  const erg = new ErgController({ player, trainer, ftp: 200, now: () => Date.now(), ...rest });
   const modes: ErgMode[] = [];
   const errors: Error[] = [];
   erg.onModeChange((m) => modes.push(m));
@@ -101,15 +101,14 @@ describe('ErgController', () => {
     expect(sent).toHaveLength(count);
   });
 
-  it('releases ERG on HR and free-ride steps and says why', async () => {
+  it('releases ERG on a free-ride step and says why', async () => {
     const { player, sent, modes, ride } = await setup();
     player.start();
-    await ride(20.5);
+    await ride(30.5);
     expect(sent.at(-1)).toBeNull();
-    expect(modes.at(-1)).toEqual({ kind: 'released', reason: 'heartRate' });
-    const count = sent.length;
-    await ride(10);
     expect(modes.at(-1)).toEqual({ kind: 'released', reason: 'free' });
+    const count = sent.length;
+    await ride(5);
     expect(sent).toHaveLength(count); // already released: nothing new to send
   });
 
@@ -230,10 +229,10 @@ describe('ErgController', () => {
     });
     player.start(); // 100 W, held in flight
     player.skipForward(); // 200 W
-    player.skipForward(); // HR: release
+    player.skipForward(); // HR: starts from 200 W, capped at 85 % = 170 W
     release();
     await vi.advanceTimersByTimeAsync(0);
-    expect(sent).toEqual([100, null]);
+    expect(sent).toEqual([100, 170]);
   });
 
   it('picks up a player that is already running', async () => {
@@ -257,5 +256,155 @@ describe('ErgController', () => {
     player.start();
     await vi.advanceTimersByTimeAsync(0);
     expect(sent).toEqual([]);
+  });
+});
+
+describe('heart-rate ERG', () => {
+  /** Ride `sec` in 250 ms ticks, feeding a heart rate each tick. */
+  const rideWithHr = async (
+    ctx: Awaited<ReturnType<typeof setup>>,
+    sec: number,
+    bpm: (() => number | null) | number | null,
+  ) => {
+    for (let i = 0; i < sec * 4; i++) {
+      await vi.advanceTimersByTimeAsync(250);
+      ctx.player.tick();
+      ctx.erg.updateHeartRate(typeof bpm === 'function' ? bpm() : bpm);
+    }
+    await vi.advanceTimersByTimeAsync(0);
+  };
+
+  /** Start the workout and skip to its heart-rate step (♥130, after 200 W). */
+  const toHrStep = async (options: Parameters<typeof setup>[0] = {}) => {
+    const ctx = await setup(options);
+    ctx.player.start();
+    await ctx.ride(10.5);
+    ctx.player.skipForward();
+    await vi.advanceTimersByTimeAsync(0);
+    return ctx;
+  };
+
+  it('starts from the power just ridden, within the range, and shows the target', async () => {
+    const ctx = await toHrStep();
+    // Came from 200 W (100 %): clamped to 85 % of 200 W.
+    expect(ctx.erg.mode).toEqual({
+      kind: 'heartRate',
+      targetBpm: 130,
+      watts: 170,
+      status: 'noHeartRate',
+    });
+    expect(ctx.sent.at(-1)).toBe(170);
+  });
+
+  it('raises power gradually while heart rate is below the target', async () => {
+    const ctx = await toHrStep({
+      heartRate: { lthr: 160, minFtpFraction: 0.4, maxFtpFraction: 1 },
+    });
+    expect(ctx.sent.at(-1)).toBe(200);
+    // Mid-workout swap to an easier start to see the rise.
+    ctx.erg.setHeartRateSettings({ lthr: 160, minFtpFraction: 0.4, maxFtpFraction: 0.6 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.sent.at(-1)).toBe(120);
+    ctx.erg.setHeartRateSettings({ lthr: 160, minFtpFraction: 0.4, maxFtpFraction: 1 });
+    await rideWithHr(ctx, 8, 100);
+    const watts = ctx.sent.at(-1)!;
+    // 30 bpm low: rises at the 0.5 W/s limit, about 4 W in 8 s.
+    expect(watts).toBeGreaterThanOrEqual(123);
+    expect(watts).toBeLessThanOrEqual(125);
+    expect(ctx.erg.mode).toMatchObject({ kind: 'heartRate', status: 'tracking' });
+  });
+
+  it('sends at most one command a second', async () => {
+    const ctx = await toHrStep();
+    const before = ctx.sent.length;
+    await rideWithHr(ctx, 4, 150); // too high: drops 3 W/s
+    expect(ctx.sent.length - before).toBeLessThanOrEqual(4);
+    expect(ctx.erg.mode).toMatchObject({ kind: 'heartRate', status: 'tooHigh' });
+    expect(ctx.sent.at(-1)).toBeLessThan(170);
+  });
+
+  it('holds the power and says so without heart rate', async () => {
+    const ctx = await toHrStep();
+    await rideWithHr(ctx, 3, 110);
+    const held = ctx.sent.at(-1);
+    const count = ctx.sent.length;
+    await rideWithHr(ctx, 4, null);
+    expect(ctx.erg.mode).toMatchObject({ kind: 'heartRate', status: 'noHeartRate', watts: held });
+    expect(ctx.sent).toHaveLength(count);
+  });
+
+  it('treats a heart rate that stopped arriving as none', async () => {
+    const ctx = await toHrStep();
+    await rideWithHr(ctx, 2, 120);
+    expect(ctx.erg.mode).toMatchObject({ status: 'tracking' });
+    await ctx.ride(6); // no readings for 6 s
+    ctx.erg.setFtp(200); // anything that re-evaluates
+    expect(ctx.erg.mode).toMatchObject({ status: 'noHeartRate' });
+  });
+
+  it('resolves % LTHR targets from the LTHR setting', async () => {
+    const lthrWorkout: Workout = {
+      name: 'LTHR',
+      steps: [{ durationSec: 60, target: { kind: 'heartRate', lthrFraction: 0.8 } }],
+    };
+    const player = new WorkoutPlayer(lthrWorkout, { clock: { now: () => Date.now() } });
+    const trainer = new SimulatedTrainer({ connectDelayMs: 0 });
+    const connecting = trainer.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    await connecting;
+    const erg = new ErgController({
+      player,
+      trainer,
+      ftp: 200,
+      now: () => Date.now(),
+      heartRate: { lthr: 165, minFtpFraction: 0.4, maxFtpFraction: 0.85 },
+    });
+    player.start();
+    // No power ridden before: starts at the bottom of the range.
+    expect(erg.mode).toMatchObject({ kind: 'heartRate', targetBpm: 132, watts: 80 });
+    erg.setHeartRateSettings({ lthr: 170, minFtpFraction: 0.4, maxFtpFraction: 0.85 });
+    expect(erg.mode).toMatchObject({ targetBpm: 136 });
+    erg.dispose();
+    await trainer.disconnect();
+  });
+
+  it('pauses at the pause power and carries on from the held power on resume', async () => {
+    const ctx = await toHrStep();
+    await rideWithHr(ctx, 3, 150);
+    const before = ctx.erg.mode;
+    expect(before.kind).toBe('heartRate');
+    ctx.player.pause();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.sent.at(-1)).toBe(100);
+    await rideWithHr(ctx, 60, 150); // a minute paused moves nothing
+    ctx.player.resume();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.erg.mode).toMatchObject({
+      kind: 'heartRate',
+      watts: (before as { watts: number }).watts,
+    });
+  });
+
+  it('leaves heart-rate ERG at the next step', async () => {
+    const ctx = await toHrStep();
+    await rideWithHr(ctx, 10.5, 125);
+    expect(ctx.erg.mode).toEqual({ kind: 'released', reason: 'free' });
+    expect(ctx.sent.at(-1)).toBeNull();
+  });
+
+  it('follows an FTP change with the power range', async () => {
+    const ctx = await toHrStep();
+    ctx.erg.setFtp(100);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.erg.mode).toMatchObject({ kind: 'heartRate', watts: 85 });
+  });
+
+  it('rejects bad heart-rate settings', async () => {
+    await expect(
+      setup({ heartRate: { lthr: 0, minFtpFraction: 0.4, maxFtpFraction: 0.85 } }),
+    ).rejects.toThrow(RangeError);
+    await expect(
+      setup({ heartRate: { lthr: 160, minFtpFraction: 0.9, maxFtpFraction: 0.85 } }),
+    ).rejects.toThrow(RangeError);
   });
 });

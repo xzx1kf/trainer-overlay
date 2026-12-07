@@ -258,9 +258,83 @@ describe('heart rate range', () => {
     expect(parseStoredSettings({ restingHr: 190, maxHr: 175 })).toMatchObject({
       restingHr: 50,
       maxHr: 180,
+      lthr: 160,
+      hrErgMinFtp: 0.4,
+      hrErgMaxFtp: 0.85,
       intervalsAutoUpload: true,
     });
     expect(parseStoredSettings({ restingHr: 60 })).toMatchObject({ restingHr: 50, maxHr: 180 });
+  });
+});
+
+describe('LTHR', () => {
+  it('applies an LTHR between resting and max', () => {
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { lthr: 165 })).toEqual({
+      ok: true,
+      settings: { ...DEFAULT_SETTINGS, lthr: 165 },
+    });
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { lthr: 180 })).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    [{ lthr: 181 }, 'lthr', 'LTHR must not be above max heart rate'],
+    [{ lthr: 50 }, 'lthr', 'LTHR must be above resting heart rate'],
+    [{ lthr: 160.5 }, 'lthr', 'LTHR must be a whole number of bpm'],
+    [{ maxHr: 155 }, 'maxHr', 'LTHR must not be above max heart rate'],
+    [{ restingHr: 165 }, 'restingHr', 'LTHR must be above resting heart rate'],
+  ])('rejects %j', (patch, field, message) => {
+    expect(applySettingsPatch(DEFAULT_SETTINGS, patch)).toEqual({
+      ok: false,
+      errors: { [field]: message },
+    });
+  });
+
+  it('accepts LTHR and max moved together', () => {
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { maxHr: 150, lthr: 140 })).toMatchObject({
+      ok: true,
+      settings: { maxHr: 150, lthr: 140 },
+    });
+  });
+
+  it('fits a stored LTHR that does not fit the stored HR range', () => {
+    expect(parseStoredSettings({ restingHr: 60, maxHr: 175, lthr: 150 }).lthr).toBe(150);
+    // Invalid: the default (160), moved inside the range if need be.
+    expect(parseStoredSettings({ restingHr: 60, maxHr: 175, lthr: 190 }).lthr).toBe(160);
+    expect(parseStoredSettings({ restingHr: 60, maxHr: 150 }).lthr).toBe(150);
+  });
+});
+
+describe('heart-rate ERG power range', () => {
+  it('applies the range as FTP fractions, rounded to whole percent', () => {
+    expect(
+      applySettingsPatch(DEFAULT_SETTINGS, { hrErgMinFtp: 0.45, hrErgMaxFtp: 0.800000001 }),
+    ).toEqual({
+      ok: true,
+      settings: { ...DEFAULT_SETTINGS, hrErgMinFtp: 0.45, hrErgMaxFtp: 0.8 },
+    });
+  });
+
+  it.each([
+    [{ hrErgMinFtp: 0.1 }, 'hrErgMinFtp', 'HR ERG minimum power must be between 20 and 150 % FTP'],
+    [{ hrErgMaxFtp: '0.8' }, 'hrErgMaxFtp', 'HR ERG maximum power must be a number'],
+    [{ hrErgMinFtp: 0.9 }, 'hrErgMinFtp', 'HR ERG minimum power must be below the maximum'],
+    [{ hrErgMaxFtp: 0.4 }, 'hrErgMaxFtp', 'HR ERG minimum power must be below the maximum'],
+  ])('rejects %j', (patch, field, message) => {
+    expect(applySettingsPatch(DEFAULT_SETTINGS, patch)).toEqual({
+      ok: false,
+      errors: { [field]: message },
+    });
+  });
+
+  it('falls back to the default range when the stored one is invalid', () => {
+    expect(parseStoredSettings({ hrErgMinFtp: 0.5, hrErgMaxFtp: 0.9 })).toMatchObject({
+      hrErgMinFtp: 0.5,
+      hrErgMaxFtp: 0.9,
+    });
+    expect(parseStoredSettings({ hrErgMinFtp: 0.9, hrErgMaxFtp: 0.5 })).toMatchObject({
+      hrErgMinFtp: 0.4,
+      hrErgMaxFtp: 0.85,
+    });
   });
 });
 
@@ -319,6 +393,9 @@ describe('parseStoredSettings', () => {
       powerAverageSec: 0,
       restingHr: 48,
       maxHr: 172,
+      lthr: 158,
+      hrErgMinFtp: 0.5,
+      hrErgMaxFtp: 0.9,
       intervalsAutoUpload: false,
     };
     expect(parseStoredSettings(stored)).toEqual(stored);
@@ -334,6 +411,9 @@ describe('parseStoredSettings', () => {
       powerAverageSec: 3,
       restingHr: 50,
       maxHr: 180,
+      lthr: 160,
+      hrErgMinFtp: 0.4,
+      hrErgMaxFtp: 0.85,
       intervalsAutoUpload: true,
     });
   });
@@ -354,6 +434,9 @@ describe('parseStoredSettings', () => {
       powerAverageSec: 3,
       restingHr: 50,
       maxHr: 180,
+      lthr: 160,
+      hrErgMinFtp: 0.4,
+      hrErgMaxFtp: 0.85,
       intervalsAutoUpload: true,
     });
   });
@@ -379,6 +462,9 @@ describe('parseStoredSettings', () => {
       powerAverageSec: 3,
       restingHr: 50,
       maxHr: 180,
+      lthr: 160,
+      hrErgMinFtp: 0.4,
+      hrErgMaxFtp: 0.85,
       intervalsAutoUpload: true,
     });
   });

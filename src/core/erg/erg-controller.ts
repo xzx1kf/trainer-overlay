@@ -7,7 +7,8 @@
  *   value changes (the player emits ramp updates at most ~1 Hz)
  * - heart-rate step → heart-rate ERG (#47): a {@link HeartRateController}
  *   picks the watts to hold heart rate at the target, from the heart rate fed
- *   in with {@link ErgController.updateHeartRate}
+ *   in with {@link ErgController.updateHeartRate}. A repeat of the last
+ *   heart-rate step (same target) starts at the power that one ended at.
  * - free-ride step → ERG released
  * - paused → a low ERG target (default 50 % FTP) or left as it was
  * - finished → ERG released
@@ -92,8 +93,12 @@ export class ErgController {
   /** Present while a heart-rate step is under way (running or paused). */
   private hrControl: HeartRateController | undefined;
   private lastHrStepMs = -Infinity;
+  /** The target the current heart-rate step is steering to. */
+  private hrTargetBpm: number | undefined;
   /** The last workout power held, to start heart-rate ERG from. */
   private lastErgWatts: number | undefined;
+  /** Where the last heart-rate step ended, to start the next one at the same target from. */
+  private lastHrStep: { targetBpm: number; watts: number } | undefined;
 
   private _mode: ErgMode = { kind: 'idle' };
   /** Last known player state and target, to recompute when FTP changes. */
@@ -260,22 +265,32 @@ export class ErgController {
   private syncHeartRateControl(): void {
     const target = this.playerTarget?.kind === 'heartRate' ? this.playerTarget : null;
     if (!target || (this.playerState !== 'running' && this.playerState !== 'paused')) {
+      if (this.hrControl && this.hrTargetBpm !== undefined) {
+        this.lastHrStep = { targetBpm: this.hrTargetBpm, watts: this.hrControl.watts };
+      }
       this.hrControl = undefined;
+      this.hrTargetBpm = undefined;
       return;
     }
+    const targetBpm = this.targetBpm(target);
     const min = this.hrSettings.minFtpFraction * this.ftp;
     const max = this.hrSettings.maxFtpFraction * this.ftp;
     if (!this.hrControl) {
-      // Carry on from the power just ridden, within the range; else the bottom of it.
+      // Warm start: a repeat of the last heart-rate step (same target, e.g.
+      // the next rep after a recovery) starts where that one ended, so heart
+      // rate gets back to the target sooner. Otherwise carry on from the
+      // power just ridden; else the bottom of the range. Clamped either way.
+      const warm = this.lastHrStep?.targetBpm === targetBpm ? this.lastHrStep.watts : undefined;
       this.hrControl = new HeartRateController({
         minWatts: min,
         maxWatts: max,
-        initialWatts: this.lastErgWatts ?? min,
+        initialWatts: warm ?? this.lastErgWatts ?? min,
       });
       this.lastHrStepMs = -Infinity;
     } else {
       this.hrControl.setRange(min, max);
     }
+    this.hrTargetBpm = targetBpm;
     if (this.playerState === 'paused') {
       // Time paused is not time to move the power.
       this.hrControl.suspend();
@@ -289,7 +304,7 @@ export class ErgController {
     this.hrControl.update({
       timeSec: now / 1000,
       heartRateBpm: fresh ? this.heartRate.bpm : null,
-      targetBpm: this.targetBpm(target),
+      targetBpm,
     });
   }
 

@@ -3,6 +3,7 @@ import { WorkoutPlayer } from '../player/player';
 import { SimulatedTrainer } from '../trainer/simulated-trainer';
 import type { Workout } from '../workout/types';
 import { ErgController, type ErgControllerOptions, type ErgMode } from './erg-controller';
+import { SimulatedHeart } from './simulated-heart';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -406,5 +407,84 @@ describe('heart-rate ERG', () => {
     await expect(
       setup({ heartRate: { lthr: 160, minFtpFraction: 0.9, maxFtpFraction: 0.85 } }),
     ).rejects.toThrow(RangeError);
+  });
+});
+
+describe('heart-rate ERG warm start', () => {
+  /** `count` × (3 min at ♥140, 60 s at 50 %), like a rep workout. */
+  const reps = (count: number, secondTarget = 140): Workout => ({
+    name: 'Reps',
+    steps: Array.from({ length: count }, (_, i) => [
+      {
+        durationSec: 180,
+        target: { kind: 'heartRate' as const, bpm: i === 1 ? secondTarget : 140 },
+      },
+      { durationSec: 60, target: { kind: 'power' as const, ftpFraction: 0.5 } },
+    ]).flat(),
+  });
+
+  /**
+   * Ride a workout at FTP 286 W and HR ERG range 85–100 %, with a simulated
+   * heart answering whatever the trainer was last told (steady 140 bpm ≈ 280 W).
+   * Returns heart rate and target watts once a second.
+   */
+  async function rideReps(workout: Workout, seconds: number) {
+    const player = new WorkoutPlayer(workout, { clock: { now: () => Date.now() } });
+    const trainer = new SimulatedTrainer({ connectDelayMs: 0 });
+    const connecting = trainer.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    await connecting;
+    const erg = new ErgController({
+      player,
+      trainer,
+      ftp: 286,
+      now: () => Date.now(),
+      heartRate: { lthr: 146, minFtpFraction: 0.85, maxFtpFraction: 1 },
+    });
+    const heart = new SimulatedHeart({ restingBpm: 60, bpmPerWatt: 0.285, initialBpm: 120 });
+    const log: { bpm: number; watts: number; step: number | null }[] = [];
+    player.start();
+    for (let t = 0; t < seconds; t++) {
+      for (let q = 0; q < 4; q++) {
+        await vi.advanceTimersByTimeAsync(250);
+        player.tick();
+        erg.updateHeartRate(Math.round(heart.heartRateBpm));
+      }
+      const mode = erg.mode;
+      const watts = mode.kind === 'erg' || mode.kind === 'heartRate' ? mode.watts : 0;
+      heart.step(watts, 1);
+      log.push({ bpm: Math.round(heart.heartRateBpm), watts, step: player.snapshot().stepIndex });
+    }
+    erg.dispose();
+    await trainer.disconnect();
+    return log;
+  }
+
+  it('starts a repeat at the power the last rep ended at', async () => {
+    const log = await rideReps(reps(2), 240 + 5);
+    const rep1End = log[178]!.watts;
+    expect(rep1End).toBeGreaterThan(250);
+    // First second of rep 2 (step 2), after the 143 W recovery.
+    const rep2Start = log.find((s) => s.step === 2)!.watts;
+    expect(rep2Start).toBe(rep1End);
+  });
+
+  it('does not warm start a heart-rate step with a different target', async () => {
+    const log = await rideReps(reps(2, 120), 240 + 5);
+    // Starts from the 143 W recovery, clamped to the 85 % floor.
+    expect(log.find((s) => s.step === 2)!.watts).toBe(243);
+  });
+
+  it('reaches the target sooner in later reps, without overshooting', async () => {
+    const log = await rideReps(reps(6), 6 * 240);
+    for (let rep = 1; rep < 6; rep++) {
+      const inRep = log.filter((s) => s.step === rep * 2);
+      expect(Math.max(...inRep.map((s) => s.bpm))).toBeLessThanOrEqual(143);
+      // Without the warm start each rep climbs from the 243 W floor again and
+      // spends ~52 s of 3 min at 140 ± 2 bpm; with it, ~89 s.
+      const onTarget = inRep.filter((s) => Math.abs(s.bpm - 140) <= 2).length;
+      expect(onTarget).toBeGreaterThanOrEqual(80);
+      expect(inRep.findIndex((s) => s.bpm >= 138)).toBeLessThanOrEqual(100);
+    }
   });
 });

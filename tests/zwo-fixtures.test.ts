@@ -37,6 +37,19 @@ describe('.zwo fixtures', () => {
     expect(workout.steps.at(-1)?.target).toEqual({ kind: 'powerRamp', from: 0.7, to: 0.45 });
   });
 
+  it('hr-6x5m-140bpm: heart-rate version of the 6x5m', () => {
+    const { workout, warnings } = parseZwo(fixture('hr-6x5m-140bpm.zwo'));
+    expect(warnings).toEqual([]);
+    expect(workout.name).toBe('HR 6x5m @ 140 bpm');
+    // 15 min warm-up + 6 x (5 min at 140 bpm + 90 s at 50 %) + 15 min cool-down
+    expect(workout.steps).toHaveLength(1 + 12 + 1);
+    expect(totalDuration(workout)).toBe(900 + 6 * 390 + 900);
+    expect(workout.steps.slice(1, 3)).toEqual([
+      { durationSec: 300, target: { kind: 'heartRate', bpm: 140 }, label: 'Interval 1/6' },
+      { durationSec: 90, target: { kind: 'power', ftpFraction: 0.5 }, label: 'Recovery 1/6' },
+    ]);
+  });
+
   it('norwegian-sub-t-10x3m: IntervalsRepeat file from the rider', () => {
     const { workout, warnings } = parseZwo(fixture('norwegian-sub-t-10x3m.zwo'));
     expect(warnings).toEqual([]);

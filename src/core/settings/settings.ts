@@ -42,6 +42,8 @@ export interface Settings {
   version: typeof SETTINGS_VERSION;
   /** Functional threshold power in whole watts. */
   ftp: number;
+  /** Rider weight in kg (to 0.1 kg), for virtual speed and distance in saved rides. */
+  riderWeightKg: number;
   /** Use the simulated trainer instead of real hardware (development). */
   useSimulatedTrainer: boolean;
   /** The overlay windows: the workout graph and the metrics. */
@@ -81,6 +83,9 @@ export type SettingsPatch = Partial<Omit<Settings, 'version' | 'overlays'>> & {
 export const FTP_MIN = 50;
 export const FTP_MAX = 600;
 
+export const WEIGHT_MIN_KG = 30;
+export const WEIGHT_MAX_KG = 200;
+
 export const HR_MIN = 30;
 export const HR_MAX = 230;
 
@@ -91,6 +96,7 @@ export const HR_ERG_FTP_MAX = 1.5;
 export const DEFAULT_SETTINGS: Settings = {
   version: SETTINGS_VERSION,
   ftp: 200,
+  riderWeightKg: 75,
   useSimulatedTrainer: false,
   overlays: {
     graph: { enabled: true, opacity: OVERLAY_DEFAULT_OPACITY, bounds: null },
@@ -119,6 +125,18 @@ export function validateFtp(value: unknown): Validation<number> {
     return { ok: false, error: `FTP must be between ${FTP_MIN} and ${FTP_MAX} W` };
   }
   return { ok: true, value };
+}
+
+/** Rider weight: {@link WEIGHT_MIN_KG}–{@link WEIGHT_MAX_KG} kg, rounded to 0.1 kg. */
+export function validateRiderWeight(value: unknown): Validation<number> {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return { ok: false, error: 'Weight must be a number' };
+  }
+  const rounded = Math.round(value * 10) / 10;
+  if (rounded < WEIGHT_MIN_KG || rounded > WEIGHT_MAX_KG) {
+    return { ok: false, error: `Weight must be between ${WEIGHT_MIN_KG} and ${WEIGHT_MAX_KG} kg` };
+  }
+  return { ok: true, value: rounded };
 }
 
 /** A heart rate setting: whole bpm within {@link HR_MIN}–{@link HR_MAX}. */
@@ -190,6 +208,12 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
       case 'ftp': {
         const result = validateFtp(value);
         if (result.ok) next.ftp = result.value;
+        else errors[key] = result.error;
+        break;
+      }
+      case 'riderWeightKg': {
+        const result = validateRiderWeight(value);
+        if (result.ok) next.riderWeightKg = result.value;
         else errors[key] = result.error;
         break;
       }
@@ -355,6 +379,7 @@ function parseStoredOverlays(stored: Record<string, unknown>): Settings['overlay
 export function parseStoredSettings(raw: unknown): Settings {
   const stored = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
   const ftp = validateFtp(stored['ftp']);
+  const weight = validateRiderWeight(stored['riderWeightKg']);
   const resting = validateHeartRate(stored['restingHr'], 'Resting heart rate');
   const max = validateHeartRate(stored['maxHr'], 'Max heart rate');
   // Both or neither: a pair that doesn't make sense falls back to the defaults.
@@ -377,6 +402,7 @@ export function parseStoredSettings(raw: unknown): Settings {
   return {
     version: SETTINGS_VERSION,
     ftp: ftp.ok ? ftp.value : DEFAULT_SETTINGS.ftp,
+    riderWeightKg: weight.ok ? weight.value : DEFAULT_SETTINGS.riderWeightKg,
     useSimulatedTrainer:
       typeof stored['useSimulatedTrainer'] === 'boolean'
         ? stored['useSimulatedTrainer']

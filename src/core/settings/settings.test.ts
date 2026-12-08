@@ -7,6 +7,7 @@ import {
   parseStoredSettings,
   SETTINGS_VERSION,
   validateFtp,
+  validateRiderWeight,
   type Settings,
 } from './settings';
 
@@ -29,6 +30,42 @@ describe('validateFtp', () => {
       expect(validateFtp(ftp)).toEqual({ ok: false, error: 'FTP must be a number' });
     },
   );
+});
+
+describe('rider weight', () => {
+  it.each([30, 68.5, 75, 200])('accepts %s kg', (kg) => {
+    expect(validateRiderWeight(kg)).toEqual({ ok: true, value: kg });
+  });
+
+  it('keeps 0.1 kg', () => {
+    expect(validateRiderWeight(72.34)).toEqual({ ok: true, value: 72.3 });
+  });
+
+  it.each([29.9, 200.1, 0, -70])('refuses %s kg', (kg) => {
+    expect(validateRiderWeight(kg)).toEqual({
+      ok: false,
+      error: 'Weight must be between 30 and 200 kg',
+    });
+  });
+
+  it.each([Number.NaN, '72', null])('refuses %s', (kg) => {
+    expect(validateRiderWeight(kg)).toEqual({ ok: false, error: 'Weight must be a number' });
+  });
+
+  it('is patched and validated like the other settings', () => {
+    const ok = applySettingsPatch(DEFAULT_SETTINGS, { riderWeightKg: 81.2 });
+    expect(ok.ok && ok.settings.riderWeightKg).toBe(81.2);
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { riderWeightKg: 500 })).toEqual({
+      ok: false,
+      errors: { riderWeightKg: 'Weight must be between 30 and 200 kg' },
+    });
+  });
+
+  it('falls back to the default when the stored weight is missing or invalid', () => {
+    expect(parseStoredSettings({ ftp: 250 }).riderWeightKg).toBe(75);
+    expect(parseStoredSettings({ ftp: 250, riderWeightKg: 'heavy' }).riderWeightKg).toBe(75);
+    expect(parseStoredSettings({ ftp: 250, riderWeightKg: 12 }).riderWeightKg).toBe(75);
+  });
 });
 
 describe('DEFAULT_SETTINGS', () => {
@@ -376,6 +413,7 @@ describe('parseStoredSettings', () => {
     const stored = {
       version: 2,
       ftp: 285,
+      riderWeightKg: 68.5,
       useSimulatedTrainer: true,
       overlays: {
         graph: {
@@ -405,6 +443,7 @@ describe('parseStoredSettings', () => {
     expect(parseStoredSettings({ version: 1, ftp: 285 })).toEqual({
       version: 2,
       ftp: 285,
+      riderWeightKg: 75,
       useSimulatedTrainer: false,
       overlays: DEFAULT_SETTINGS.overlays,
       overlayTheme: 'classic',
@@ -428,6 +467,7 @@ describe('parseStoredSettings', () => {
     expect(parseStoredSettings({ version: 1, ftp: 285, theme: 'dark' })).toEqual({
       version: 2,
       ftp: 285,
+      riderWeightKg: 75,
       useSimulatedTrainer: false,
       overlays: DEFAULT_SETTINGS.overlays,
       overlayTheme: 'classic',
@@ -456,6 +496,7 @@ describe('parseStoredSettings', () => {
     expect(parseStoredSettings({ ftp: 230 })).toEqual({
       version: SETTINGS_VERSION,
       ftp: 230,
+      riderWeightKg: 75,
       useSimulatedTrainer: false,
       overlays: DEFAULT_SETTINGS.overlays,
       overlayTheme: 'classic',

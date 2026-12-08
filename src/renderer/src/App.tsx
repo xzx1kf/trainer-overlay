@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AppInfo } from '../../preload/api';
-import { FtpForm } from './FtpForm';
+import { FtpForm, WeightForm } from './FtpForm';
 import { HeartRatePanel } from './HeartRatePanel';
 import { IntervalsPanel } from './IntervalsPanel';
 import { OverlayControls } from './OverlayControls';
@@ -25,6 +25,7 @@ export function App() {
       {settings && (
         <>
           <FtpForm ftp={settings.ftp} />
+          <WeightForm weightKg={settings.riderWeightKg} />
           <OverlayControls
             overlays={settings.overlays}
             theme={settings.overlayTheme}

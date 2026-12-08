@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import {
   encodeActivityFit,
   fitCrc,
+  fitSoftwareVersion,
+  fitString,
   FitType,
   FitWriter,
   RideRecorder,
@@ -70,6 +72,26 @@ describe('FitWriter', () => {
     expect(messages.fileIdMesgs).toEqual([{ type: 'activity', manufacturer: 'development' }]);
   });
 
+  it('writes strings NUL-terminated, cut to fit without splitting a character', () => {
+    const w = new FitWriter();
+    w.define(0, 0, [
+      { num: 0, type: FitType.enum },
+      { num: 8, type: fitString(8) },
+    ]);
+    w.write(0, [4, 'Café Ride']); // 10 bytes in UTF-8: cut to 7, "Café R"
+    w.write(0, [4, 'ééééé']); // 2 bytes each: 3 fit in 7
+    w.write(0, [4, null]);
+    const { messages, errors } = decode(w.finish());
+    expect(errors).toEqual([]);
+    expect(messages.fileIdMesgs).toEqual([
+      { type: 'activity', productName: 'Café R' },
+      { type: 'activity', productName: 'ééé' },
+      { type: 'activity' },
+    ]);
+    expect(() => fitString(1)).toThrow(RangeError);
+    expect(() => fitString(256)).toThrow(RangeError);
+  });
+
   it('refuses undefined local messages and wrong value counts', () => {
     const w = new FitWriter();
     expect(() => w.write(3, [1])).toThrow('Local message 3 has not been defined');
@@ -82,7 +104,7 @@ describe('FitWriter', () => {
 describe('encodeActivityFit, decoded by the Garmin FIT SDK', () => {
   const ride = sampleRide();
   const { isFit, intact, messages, errors } = decode(
-    encodeActivityFit(ride, { utcOffsetMinutes: 60 }),
+    encodeActivityFit(ride, { utcOffsetMinutes: 60, softwareVersion: '1.2.3' }),
   );
 
   it('is a valid FIT file', () => {
@@ -103,6 +125,44 @@ describe('encodeActivityFit, decoded by the Garmin FIT SDK', () => {
       sport: 'cycling',
       subSport: 'indoorCycling',
     });
+  });
+
+  it('names the app as the device that made it, under the development manufacturer', () => {
+    // Never another company's manufacturer id: 255 is "development".
+    expect(messages.fileIdMesgs?.[0]).toMatchObject({
+      manufacturer: 'development',
+      product: 0,
+      productName: 'Trainer Overlay',
+    });
+    expect(messages.fileCreatorMesgs).toEqual([{ softwareVersion: 102 }]);
+    expect(messages.deviceInfoMesgs).toEqual([
+      {
+        timestamp: new Date(T0),
+        deviceIndex: 'creator',
+        manufacturer: 'development',
+        product: 0,
+        softwareVersion: 1.02,
+        productName: 'Trainer Overlay',
+      },
+    ]);
+  });
+
+  it('leaves the version out when it is not known', () => {
+    const { messages } = decode(encodeActivityFit(ride));
+    expect(messages.fileCreatorMesgs).toEqual([{}]);
+    expect(messages.deviceInfoMesgs?.[0]).not.toHaveProperty('softwareVersion');
+    expect(messages.deviceInfoMesgs?.[0]).toMatchObject({ productName: 'Trainer Overlay' });
+  });
+
+  it('turns version text into FIT software versions', () => {
+    expect(fitSoftwareVersion('1.2.3')).toBe(102);
+    expect(fitSoftwareVersion('v0.10.0-beta.1')).toBe(10);
+    expect(fitSoftwareVersion('0.0.0')).toBe(0);
+    expect(fitSoftwareVersion('655.34.0')).toBe(65534);
+    expect(fitSoftwareVersion('655.35.0')).toBeUndefined(); // 0xffff is FIT's "invalid"
+    expect(fitSoftwareVersion('1.100.0')).toBeUndefined();
+    expect(fitSoftwareVersion('dev')).toBeUndefined();
+    expect(fitSoftwareVersion(undefined)).toBeUndefined();
   });
 
   it('has one record per second ridden, with power, cadence and heart rate', () => {
@@ -184,5 +244,58 @@ describe('encodeActivityFit, decoded by the Garmin FIT SDK', () => {
         localTimestamp: Math.floor((T0 + 140_000) / 1000) - 631_065_600 + 3600,
       }),
     ]);
+  });
+});
+
+describe('encodeActivityFit with virtual speed', () => {
+  const ride = sampleRide();
+  const { messages, errors } = decode(
+    encodeActivityFit(ride, { virtualSpeed: { riderMassKg: 75 } }),
+  );
+  const records = messages.recordMesgs ?? [];
+  // Decoded fields are optional in the SDK's types: a missing one becomes NaN and fails.
+  const num = (v: number | undefined) => v ?? Number.NaN;
+  const speed = records.map((r) => num(r.speed));
+  const distance = records.map((r) => num(r.distance));
+  const laps = (messages.lapMesgs ?? []).map((lap) => ({
+    distance: num(lap.totalDistance),
+    avgSpeed: num(lap.avgSpeed),
+    maxSpeed: num(lap.maxSpeed),
+  }));
+  const session = messages.sessionMesgs?.[0];
+
+  it('writes speed and a rising distance on every record', () => {
+    expect(errors).toEqual([]);
+    expect(records).toHaveLength(120);
+    speed.forEach((v) => expect(v).toBeGreaterThan(0));
+    distance.slice(1).forEach((d, i) => expect(d).toBeGreaterThan(distance[i]!));
+    // 60 s at 150 W from standing: close to its ~30 km/h steady speed.
+    expect(speed[59]! * 3.6).toBeGreaterThan(25);
+    expect(speed[59]! * 3.6).toBeLessThan(31);
+  });
+
+  it('restarts from standing after the pause', () => {
+    // Record 75 is the first after the 20 s pause.
+    expect(speed[75]!).toBeLessThan(speed[74]! / 2);
+    expect(distance[75]! - distance[74]!).toBeLessThan(5);
+  });
+
+  it('adds up distance by lap and for the session, with average and max speed', () => {
+    const last = distance.at(-1)!;
+    expect(num(session?.totalDistance)).toBeCloseTo(last, 1);
+    expect(laps.reduce((sum, lap) => sum + lap.distance, 0)).toBeCloseTo(last, 1);
+    // Average speed is distance over riding time (120 s), pauses excluded.
+    expect(num(session?.avgSpeed)).toBeCloseTo(last / 120, 2);
+    expect(num(session?.maxSpeed)).toBeCloseTo(Math.max(...speed), 2);
+    // The paused lap: 30 s ridden.
+    expect(laps[1]!.avgSpeed).toBeCloseTo(laps[1]!.distance / 30, 2);
+    for (const lap of laps) expect(lap.maxSpeed).toBeGreaterThanOrEqual(lap.avgSpeed);
+  });
+
+  it('writes no speed or distance without a rider weight', () => {
+    const plain = decode(encodeActivityFit(ride));
+    expect(plain.messages.recordMesgs?.[0]).not.toHaveProperty('speed');
+    expect(plain.messages.recordMesgs?.[0]).not.toHaveProperty('distance');
+    expect(plain.messages.sessionMesgs?.[0]).not.toHaveProperty('totalDistance');
   });
 });

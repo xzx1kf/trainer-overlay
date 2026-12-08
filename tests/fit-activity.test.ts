@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import {
   encodeActivityFit,
   fitCrc,
+  fitSoftwareVersion,
+  fitString,
   FitType,
   FitWriter,
   RideRecorder,
@@ -70,6 +72,26 @@ describe('FitWriter', () => {
     expect(messages.fileIdMesgs).toEqual([{ type: 'activity', manufacturer: 'development' }]);
   });
 
+  it('writes strings NUL-terminated, cut to fit without splitting a character', () => {
+    const w = new FitWriter();
+    w.define(0, 0, [
+      { num: 0, type: FitType.enum },
+      { num: 8, type: fitString(8) },
+    ]);
+    w.write(0, [4, 'Café Ride']); // 10 bytes in UTF-8: cut to 7, "Café R"
+    w.write(0, [4, 'ééééé']); // 2 bytes each: 3 fit in 7
+    w.write(0, [4, null]);
+    const { messages, errors } = decode(w.finish());
+    expect(errors).toEqual([]);
+    expect(messages.fileIdMesgs).toEqual([
+      { type: 'activity', productName: 'Café R' },
+      { type: 'activity', productName: 'ééé' },
+      { type: 'activity' },
+    ]);
+    expect(() => fitString(1)).toThrow(RangeError);
+    expect(() => fitString(256)).toThrow(RangeError);
+  });
+
   it('refuses undefined local messages and wrong value counts', () => {
     const w = new FitWriter();
     expect(() => w.write(3, [1])).toThrow('Local message 3 has not been defined');
@@ -82,7 +104,7 @@ describe('FitWriter', () => {
 describe('encodeActivityFit, decoded by the Garmin FIT SDK', () => {
   const ride = sampleRide();
   const { isFit, intact, messages, errors } = decode(
-    encodeActivityFit(ride, { utcOffsetMinutes: 60 }),
+    encodeActivityFit(ride, { utcOffsetMinutes: 60, softwareVersion: '1.2.3' }),
   );
 
   it('is a valid FIT file', () => {
@@ -103,6 +125,44 @@ describe('encodeActivityFit, decoded by the Garmin FIT SDK', () => {
       sport: 'cycling',
       subSport: 'indoorCycling',
     });
+  });
+
+  it('names the app as the device that made it, under the development manufacturer', () => {
+    // Never another company's manufacturer id: 255 is "development".
+    expect(messages.fileIdMesgs?.[0]).toMatchObject({
+      manufacturer: 'development',
+      product: 0,
+      productName: 'Trainer Overlay',
+    });
+    expect(messages.fileCreatorMesgs).toEqual([{ softwareVersion: 102 }]);
+    expect(messages.deviceInfoMesgs).toEqual([
+      {
+        timestamp: new Date(T0),
+        deviceIndex: 'creator',
+        manufacturer: 'development',
+        product: 0,
+        softwareVersion: 1.02,
+        productName: 'Trainer Overlay',
+      },
+    ]);
+  });
+
+  it('leaves the version out when it is not known', () => {
+    const { messages } = decode(encodeActivityFit(ride));
+    expect(messages.fileCreatorMesgs).toEqual([{}]);
+    expect(messages.deviceInfoMesgs?.[0]).not.toHaveProperty('softwareVersion');
+    expect(messages.deviceInfoMesgs?.[0]).toMatchObject({ productName: 'Trainer Overlay' });
+  });
+
+  it('turns version text into FIT software versions', () => {
+    expect(fitSoftwareVersion('1.2.3')).toBe(102);
+    expect(fitSoftwareVersion('v0.10.0-beta.1')).toBe(10);
+    expect(fitSoftwareVersion('0.0.0')).toBe(0);
+    expect(fitSoftwareVersion('655.34.0')).toBe(65534);
+    expect(fitSoftwareVersion('655.35.0')).toBeUndefined(); // 0xffff is FIT's "invalid"
+    expect(fitSoftwareVersion('1.100.0')).toBeUndefined();
+    expect(fitSoftwareVersion('dev')).toBeUndefined();
+    expect(fitSoftwareVersion(undefined)).toBeUndefined();
   });
 
   it('has one record per second ridden, with power, cadence and heart rate', () => {

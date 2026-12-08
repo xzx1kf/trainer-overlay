@@ -39,7 +39,7 @@ describe('IntervalsClient', () => {
     expect(headers['User-Agent']).toBe('trainer-overlay/0.0.0');
   });
 
-  it('uploads the file as multipart field "file" and reads the activity ids', async () => {
+  it('uploads the file as multipart field "file", names the device and reads the activity ids', async () => {
     const { api, calls } = client(() =>
       json(201, {
         icu_athlete_id: 'i42',
@@ -52,7 +52,9 @@ describe('IntervalsClient', () => {
       activityIds: ['i9001'],
       created: true,
     });
-    expect(calls[0]!.url).toBe('https://intervals.icu/api/v1/athlete/0/activities');
+    expect(calls[0]!.url).toBe(
+      'https://intervals.icu/api/v1/athlete/0/activities?device_name=Trainer+Overlay',
+    );
     expect(calls[0]!.init.method).toBe('POST');
     const form = calls[0]!.init.body as FormData;
     const file = form.get('file') as File;

@@ -7,22 +7,59 @@
  * `activity`. Field numbers are from Garmin's FIT profile; tests decode the
  * output with Garmin's own SDK to prove it.
  *
+ * Which app made the file: the app has no manufacturer id of its own, so
+ * `file_id.manufacturer` stays 255 ("development"), never another company's
+ * id. The app's name goes in `file_id.product_name` and in a creator
+ * `device_info`, with its version in `file_creator` and `device_info`.
+ *
  * Speed and distance are virtual, worked out from power (see
  * {@link virtualSpeedTrack}), and written only when the rider's weight is
  * given.
  */
-import { FitType, FitWriter, toFitTime, type FitField, type FitValue } from '../fit/fit-writer';
+import {
+  FitType,
+  FitWriter,
+  fitString,
+  toFitTime,
+  type FitField,
+  type FitValue,
+} from '../fit/fit-writer';
 import type { RecordedLap, RideRecording, RideSample } from './ride-recorder';
 import { virtualSpeedTrack, type VirtualSpeedModel } from './virtual-speed';
 
 /** Global message numbers. */
-const Mesg = { fileId: 0, session: 18, lap: 19, record: 20, event: 21, activity: 34 } as const;
+const Mesg = {
+  fileId: 0,
+  fileCreator: 49,
+  deviceInfo: 23,
+  event: 21,
+  record: 20,
+  lap: 19,
+  session: 18,
+  activity: 34,
+} as const;
 /** Local message numbers (one definition each). */
-const Local = { fileId: 0, event: 1, record: 2, lap: 3, session: 4, activity: 5 } as const;
+const Local = {
+  fileId: 0,
+  fileCreator: 1,
+  deviceInfo: 2,
+  event: 3,
+  record: 4,
+  lap: 5,
+  session: 6,
+  activity: 7,
+} as const;
+
+/** The app's name, as saved rides show it (device / product name). */
+export const FIT_PRODUCT_NAME = 'Trainer Overlay';
+/** Room for the product name, bytes including the NUL. */
+const PRODUCT_NAME_SIZE = 32;
 
 const Enum = {
   fileTypeActivity: 4,
   manufacturerDevelopment: 255,
+  /** device_index of the device that created the file. */
+  deviceIndexCreator: 0,
   eventTimer: 0,
   eventLap: 9,
   eventActivity: 26,
@@ -48,6 +85,18 @@ const FIELDS = {
     f(2, FitType.uint16), // product
     f(3, FitType.uint32z), // serial_number
     f(4, FitType.uint32), // time_created
+    f(8, fitString(PRODUCT_NAME_SIZE)), // product_name
+  ],
+  fileCreator: [
+    f(0, FitType.uint16), // software_version
+  ],
+  deviceInfo: [
+    f(TIMESTAMP, FitType.uint32),
+    f(0, FitType.uint8), // device_index
+    f(2, FitType.uint16), // manufacturer
+    f(4, FitType.uint16), // product
+    f(5, FitType.uint16), // software_version (× 100)
+    f(27, fitString(PRODUCT_NAME_SIZE)), // product_name
   ],
   event: [
     f(TIMESTAMP, FitType.uint32),
@@ -154,8 +203,24 @@ export function sampleStats(samples: readonly RideSample[]): Stats {
 export interface ActivityFitOptions {
   /** Minutes east of UTC for the activity's local time (e.g. `-new Date().getTimezoneOffset()`). */
   utcOffsetMinutes?: number;
+  /** The app's version, e.g. "1.2.3"; written as major.minor. Omit if unknown. */
+  softwareVersion?: string;
   /** Write virtual speed and distance with this model; without it, none are written. */
   virtualSpeed?: VirtualSpeedModel;
+}
+
+/**
+ * "1.2.3" → 102: FIT's software version, major × 100 + minor (shown as
+ * 1.02). `undefined` when the text isn't a version or won't fit.
+ */
+export function fitSoftwareVersion(version: string | undefined): number | undefined {
+  const match = /^v?(\d+)\.(\d+)/.exec(version?.trim() ?? '');
+  if (!match) return undefined;
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  if (minor > 99) return undefined;
+  const value = major * 100 + minor;
+  return value <= FitType.uint16.max ? value : undefined;
 }
 
 /** Distance, average and maximum speed over part of a ride, in FIT's scaled units. */
@@ -179,13 +244,25 @@ export function encodeActivityFit(
     w.define(local, Mesg[name], FIELDS[name]);
   }
 
+  const serial = (Math.floor(ride.startMs / 1000) % 0xfffffffe) + 1;
+  const version = fitSoftwareVersion(options.softwareVersion);
   w.write(Local.fileId, [
     Enum.fileTypeActivity,
     Enum.manufacturerDevelopment,
     0,
     // Derived from the start time: a stable, non-zero "serial" per file.
-    (Math.floor(ride.startMs / 1000) % 0xfffffffe) + 1,
+    serial,
     toFitTime(ride.startMs),
+    FIT_PRODUCT_NAME,
+  ]);
+  w.write(Local.fileCreator, [version]);
+  w.write(Local.deviceInfo, [
+    toFitTime(ride.startMs),
+    Enum.deviceIndexCreator,
+    Enum.manufacturerDevelopment,
+    0,
+    version,
+    FIT_PRODUCT_NAME,
   ]);
 
   // Everything that happens during the ride, in time order. At equal times:

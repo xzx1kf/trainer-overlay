@@ -125,10 +125,12 @@ function finishAndSave(ride: Ride, onStatus: (status: RideSaveStatus) => void): 
     }
     onStatus({ status: 'saving' });
     try {
+      const { version } = await window.api.getAppInfo();
       // Read at save time, so a weight changed mid-ride counts.
       const { riderWeightKg } = await window.api.settings.get();
       const bytes = encodeActivityFit(recording, {
         utcOffsetMinutes: -new Date(recording.startMs).getTimezoneOffset(),
+        softwareVersion: version,
         virtualSpeed: { riderMassKg: riderWeightKg },
       });
       const file = await window.api.rides.save(bytes, {

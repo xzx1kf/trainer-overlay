@@ -3,7 +3,9 @@
  *
  * - Auth: HTTP Basic, username "API_KEY", password = the key. Athlete id "0"
  *   means "the athlete this key belongs to".
- * - Upload: POST /api/v1/athlete/0/activities, multipart field "file".
+ * - Upload: POST /api/v1/athlete/0/activities, multipart field "file",
+ *   query `device_name` for the device intervals.icu shows (it otherwise
+ *   reads the file's manufacturer, "DEVELOPMENT" for this app).
  *   intervals.icu de-duplicates by a hash of the file: 201 = created,
  *   200 = all duplicates.
  * - Test a key: GET /api/v1/athlete/0 → { id, name }.
@@ -13,6 +15,9 @@
  */
 
 export const INTERVALS_BASE_URL = 'https://intervals.icu';
+
+/** The device name uploaded rides show on intervals.icu. */
+export const INTERVALS_DEVICE_NAME = 'Trainer Overlay';
 
 export type IntervalsErrorKind =
   /** The key was refused (401/403): retrying won't help until it changes. */
@@ -91,10 +96,12 @@ export class IntervalsClient {
   async uploadFit(apiKey: string, bytes: Uint8Array, fileName: string): Promise<UploadResult> {
     const form = new FormData();
     form.append('file', new Blob([new Uint8Array(bytes)]), fileName);
-    const { body, status } = await this.requestWithStatus(apiKey, '/api/v1/athlete/0/activities', {
-      method: 'POST',
-      body: form,
-    });
+    const query = new URLSearchParams({ device_name: INTERVALS_DEVICE_NAME });
+    const { body, status } = await this.requestWithStatus(
+      apiKey,
+      `/api/v1/athlete/0/activities?${query}`,
+      { method: 'POST', body: form },
+    );
     const activities = (body as { activities?: unknown } | null)?.activities;
     const activityIds = Array.isArray(activities)
       ? activities

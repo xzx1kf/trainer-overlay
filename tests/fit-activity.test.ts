@@ -246,3 +246,56 @@ describe('encodeActivityFit, decoded by the Garmin FIT SDK', () => {
     ]);
   });
 });
+
+describe('encodeActivityFit with virtual speed', () => {
+  const ride = sampleRide();
+  const { messages, errors } = decode(
+    encodeActivityFit(ride, { virtualSpeed: { riderMassKg: 75 } }),
+  );
+  const records = messages.recordMesgs ?? [];
+  // Decoded fields are optional in the SDK's types: a missing one becomes NaN and fails.
+  const num = (v: number | undefined) => v ?? Number.NaN;
+  const speed = records.map((r) => num(r.speed));
+  const distance = records.map((r) => num(r.distance));
+  const laps = (messages.lapMesgs ?? []).map((lap) => ({
+    distance: num(lap.totalDistance),
+    avgSpeed: num(lap.avgSpeed),
+    maxSpeed: num(lap.maxSpeed),
+  }));
+  const session = messages.sessionMesgs?.[0];
+
+  it('writes speed and a rising distance on every record', () => {
+    expect(errors).toEqual([]);
+    expect(records).toHaveLength(120);
+    speed.forEach((v) => expect(v).toBeGreaterThan(0));
+    distance.slice(1).forEach((d, i) => expect(d).toBeGreaterThan(distance[i]!));
+    // 60 s at 150 W from standing: close to its ~30 km/h steady speed.
+    expect(speed[59]! * 3.6).toBeGreaterThan(25);
+    expect(speed[59]! * 3.6).toBeLessThan(31);
+  });
+
+  it('restarts from standing after the pause', () => {
+    // Record 75 is the first after the 20 s pause.
+    expect(speed[75]!).toBeLessThan(speed[74]! / 2);
+    expect(distance[75]! - distance[74]!).toBeLessThan(5);
+  });
+
+  it('adds up distance by lap and for the session, with average and max speed', () => {
+    const last = distance.at(-1)!;
+    expect(num(session?.totalDistance)).toBeCloseTo(last, 1);
+    expect(laps.reduce((sum, lap) => sum + lap.distance, 0)).toBeCloseTo(last, 1);
+    // Average speed is distance over riding time (120 s), pauses excluded.
+    expect(num(session?.avgSpeed)).toBeCloseTo(last / 120, 2);
+    expect(num(session?.maxSpeed)).toBeCloseTo(Math.max(...speed), 2);
+    // The paused lap: 30 s ridden.
+    expect(laps[1]!.avgSpeed).toBeCloseTo(laps[1]!.distance / 30, 2);
+    for (const lap of laps) expect(lap.maxSpeed).toBeGreaterThanOrEqual(lap.avgSpeed);
+  });
+
+  it('writes no speed or distance without a rider weight', () => {
+    const plain = decode(encodeActivityFit(ride));
+    expect(plain.messages.recordMesgs?.[0]).not.toHaveProperty('speed');
+    expect(plain.messages.recordMesgs?.[0]).not.toHaveProperty('distance');
+    expect(plain.messages.sessionMesgs?.[0]).not.toHaveProperty('totalDistance');
+  });
+});

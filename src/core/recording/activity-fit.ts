@@ -6,9 +6,14 @@
  * one `record` per second, each `lap` when it ends, then `session` and
  * `activity`. Field numbers are from Garmin's FIT profile; tests decode the
  * output with Garmin's own SDK to prove it.
+ *
+ * Speed and distance are virtual, worked out from power (see
+ * {@link virtualSpeedTrack}), and written only when the rider's weight is
+ * given.
  */
 import { FitType, FitWriter, toFitTime, type FitField, type FitValue } from '../fit/fit-writer';
 import type { RecordedLap, RideRecording, RideSample } from './ride-recorder';
+import { virtualSpeedTrack, type VirtualSpeedModel } from './virtual-speed';
 
 /** Global message numbers. */
 const Mesg = { fileId: 0, session: 18, lap: 19, record: 20, event: 21, activity: 34 } as const;
@@ -54,6 +59,8 @@ const FIELDS = {
     f(3, FitType.uint8), // heart_rate (bpm)
     f(4, FitType.uint8), // cadence (rpm)
     f(7, FitType.uint16), // power (W)
+    f(5, FitType.uint32), // distance (m × 100)
+    f(6, FitType.uint16), // speed (m/s × 1000)
   ],
   // lap and session share their stats layout below.
   lap: [
@@ -64,6 +71,9 @@ const FIELDS = {
     f(2, FitType.uint32), // start_time
     f(7, FitType.uint32), // total_elapsed_time (ms)
     f(8, FitType.uint32), // total_timer_time (ms)
+    f(9, FitType.uint32), // total_distance (m × 100)
+    f(13, FitType.uint16), // avg_speed (m/s × 1000)
+    f(14, FitType.uint16), // max_speed (m/s × 1000)
     f(15, FitType.uint8), // avg_heart_rate
     f(16, FitType.uint8), // max_heart_rate
     f(17, FitType.uint8), // avg_cadence
@@ -84,6 +94,9 @@ const FIELDS = {
     f(6, FitType.enum), // sub_sport
     f(7, FitType.uint32), // total_elapsed_time (ms)
     f(8, FitType.uint32), // total_timer_time (ms)
+    f(9, FitType.uint32), // total_distance (m × 100)
+    f(14, FitType.uint16), // avg_speed (m/s × 1000)
+    f(15, FitType.uint16), // max_speed (m/s × 1000)
     f(16, FitType.uint8), // avg_heart_rate
     f(17, FitType.uint8), // max_heart_rate
     f(18, FitType.uint8), // avg_cadence
@@ -141,7 +154,20 @@ export function sampleStats(samples: readonly RideSample[]): Stats {
 export interface ActivityFitOptions {
   /** Minutes east of UTC for the activity's local time (e.g. `-new Date().getTimezoneOffset()`). */
   utcOffsetMinutes?: number;
+  /** Write virtual speed and distance with this model; without it, none are written. */
+  virtualSpeed?: VirtualSpeedModel;
 }
+
+/** Distance, average and maximum speed over part of a ride, in FIT's scaled units. */
+interface Movement {
+  /** m × 100 */
+  distance: number | undefined;
+  /** m/s × 1000 */
+  avgSpeed: number | undefined;
+  maxSpeed: number | undefined;
+}
+
+const NO_MOVEMENT: Movement = { distance: undefined, avgSpeed: undefined, maxSpeed: undefined };
 
 /** Encode a finished recording as a FIT activity file. */
 export function encodeActivityFit(
@@ -180,6 +206,24 @@ export function encodeActivityFit(
   ];
   items.sort((a, b) => a.t - b.t || a.order - b.order);
 
+  // Speed and distance per sample, and over a stretch of samples.
+  const track = options.virtualSpeed
+    ? virtualSpeedTrack(ride.samples, options.virtualSpeed)
+    : undefined;
+  const pointAt = new Map(ride.samples.map((s, i) => [s, track?.[i]]));
+  const movement = (from: number, to: number, timerMs: number): Movement => {
+    if (!track || to <= from)
+      return track ? { distance: 0, avgSpeed: 0, maxSpeed: 0 } : NO_MOVEMENT;
+    const before = from > 0 ? track[from - 1]!.distanceM : 0;
+    const metres = track[to - 1]!.distanceM - before;
+    const max = Math.max(...track.slice(from, to).map((p) => p.speedMps));
+    return {
+      distance: metres * 100,
+      avgSpeed: timerMs > 0 ? (metres / (timerMs / 1000)) * 1000 : 0,
+      maxSpeed: max * 1000,
+    };
+  };
+
   for (const item of items) {
     const time = toFitTime(item.t);
     if (item.kind === 'event') {
@@ -190,12 +234,24 @@ export function encodeActivityFit(
       ]);
     } else if (item.kind === 'record') {
       const s = item.sample;
-      w.write(Local.record, [time, s.heartRateBpm, s.cadenceRpm, s.powerW]);
+      const point = pointAt.get(s);
+      w.write(Local.record, [
+        time,
+        s.heartRateBpm,
+        s.cadenceRpm,
+        s.powerW,
+        point && point.distanceM * 100,
+        point && point.speedMps * 1000,
+      ]);
     } else {
       const { lap, index } = item;
-      const stats = sampleStats(
-        ride.samples.filter((s) => s.timeMs >= lap.startMs && s.timeMs < lap.endMs),
+      const lapSamples = ride.samples.filter(
+        (s) => s.timeMs >= lap.startMs && s.timeMs < lap.endMs,
       );
+      const stats = sampleStats(lapSamples);
+      // Samples are in time order, so a lap's are a contiguous run.
+      const first = lapSamples.length > 0 ? ride.samples.indexOf(lapSamples[0]!) : 0;
+      const moved = movement(first, first + lapSamples.length, lap.timerMs);
       w.write(Local.lap, [
         index,
         time,
@@ -204,6 +260,7 @@ export function encodeActivityFit(
         toFitTime(lap.startMs),
         lap.endMs - lap.startMs,
         lap.timerMs,
+        ...movementValues(moved),
         ...statValues(stats),
         Enum.lapTriggerManual,
         Enum.sportCycling,
@@ -224,6 +281,7 @@ export function encodeActivityFit(
     Enum.subSportIndoorCycling,
     ride.endMs - ride.startMs,
     ride.timerMs,
+    ...movementValues(movement(0, ride.samples.length, ride.timerMs)),
     total.avgHr,
     total.maxHr,
     total.avgCadence,
@@ -247,6 +305,11 @@ export function encodeActivityFit(
   ]);
 
   return w.finish();
+}
+
+/** Distance, avg and max speed in the order the lap and session layouts list them. */
+function movementValues(m: Movement): FitValue[] {
+  return [m.distance, m.avgSpeed, m.maxSpeed];
 }
 
 /** HR, cadence, power avg/max in the order the lap layout lists them. */

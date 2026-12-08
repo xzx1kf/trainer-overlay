@@ -125,8 +125,10 @@ function finishAndSave(ride: Ride, onStatus: (status: RideSaveStatus) => void): 
     }
     onStatus({ status: 'saving' });
     try {
+      const { version } = await window.api.getAppInfo();
       const bytes = encodeActivityFit(recording, {
         utcOffsetMinutes: -new Date(recording.startMs).getTimezoneOffset(),
+        softwareVersion: version,
       });
       const file = await window.api.rides.save(bytes, {
         workoutName: recording.workoutName,

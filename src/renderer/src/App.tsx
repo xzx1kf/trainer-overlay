@@ -37,13 +37,14 @@ export function App() {
             ftp={settings.ftp}
             workout={loaded?.workout ?? null}
             heartRate={heartRate.latest}
+            heartRateErg={{
+              lthr: settings.lthr,
+              minFtpFraction: settings.hrErgMinFtp,
+              maxFtpFraction: settings.hrErgMaxFtp,
+            }}
           />
           <IntervalsPanel autoUpload={settings.intervalsAutoUpload} />
-          <HeartRatePanel
-            heartRate={heartRate}
-            restingHr={settings.restingHr}
-            maxHr={settings.maxHr}
-          />
+          <HeartRatePanel heartRate={heartRate} settings={settings} />
         </>
       )}
       {info && (

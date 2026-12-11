@@ -1,3 +1,4 @@
+import { SimulatedHeart } from '../erg/simulated-heart';
 import { Emitter, type Unsubscribe } from './emitter';
 import {
   normalizeTargetWatts,
@@ -13,8 +14,12 @@ export interface SimulatedTrainerOptions {
   connectDelayMs?: number;
   /** Cadence reported, or `null` for none. 0 means not pedalling: power drops to 0. Default 90. */
   cadenceRpm?: number | null;
-  /** Heart rate reported, or `null` for none. Default `null` (the Neo 2 has no HR). */
-  heartRateBpm?: number | null;
+  /**
+   * Heart rate reported: bpm, `null` for none, or `'simulated'` for a
+   * simulated heart that follows the power (for trying heart-rate ERG).
+   * Default `null` (the Neo 2 has no HR).
+   */
+  heartRateBpm?: SimulatedHeartRate;
   /** Power the "rider" holds when ERG is released. Default 150 W. */
   freeRidePowerW?: number;
   /** Time constant for power to move toward the target. Default 1500 ms. */
@@ -26,6 +31,9 @@ export interface SimulatedTrainerOptions {
   /** Monotonic clock in ms. Default `performance.now()`. */
   now?: () => number;
 }
+
+/** A fixed heart rate, none, or one that follows the power. */
+export type SimulatedHeartRate = number | null | 'simulated';
 
 /**
  * A trainer that needs no hardware: power moves toward the target with a
@@ -47,7 +55,8 @@ export class SimulatedTrainer implements Trainer {
   private readonly now: () => number;
 
   private cadenceRpm: number | null;
-  private heartRateBpm: number | null;
+  private heartRateBpm: SimulatedHeartRate;
+  private heart: SimulatedHeart | undefined;
   private targetW: number | null = null;
   /** Noise-free power the model is producing. */
   private modelPowerW = 0;
@@ -61,7 +70,8 @@ export class SimulatedTrainer implements Trainer {
     this.intervalMs = options.intervalMs ?? 500;
     this.connectDelayMs = options.connectDelayMs ?? 300;
     this.cadenceRpm = options.cadenceRpm === undefined ? 90 : options.cadenceRpm;
-    this.heartRateBpm = options.heartRateBpm ?? null;
+    this.heartRateBpm = null;
+    this.setHeartRate(options.heartRateBpm ?? null);
     this.freeRidePowerW = options.freeRidePowerW ?? 150;
     this.responseTimeMs = options.responseTimeMs ?? 1500;
     this.noiseW = options.noiseW ?? 5;
@@ -125,8 +135,18 @@ export class SimulatedTrainer implements Trainer {
     this.cadenceRpm = rpm;
   }
 
-  /** Change the simulated heart rate (`null` = no HR). */
-  setHeartRate(bpm: number | null): void {
+  /** Change the simulated heart rate (`null` = no HR, `'simulated'` = follows the power). */
+  setHeartRate(bpm: SimulatedHeartRate): void {
+    if (bpm === 'simulated') {
+      // Start from a fixed rate if there was one, so switching over doesn't jump.
+      if (this.heartRateBpm !== 'simulated') {
+        this.heart = new SimulatedHeart(
+          typeof this.heartRateBpm === 'number' ? { initialBpm: this.heartRateBpm } : {},
+        );
+      }
+    } else {
+      this.heart = undefined;
+    }
     this.heartRateBpm = bpm;
   }
 
@@ -150,7 +170,11 @@ export class SimulatedTrainer implements Trainer {
       powerW: Math.max(0, Math.round(this.modelPowerW + noise)),
     };
     if (this.cadenceRpm !== null) sample.cadenceRpm = this.cadenceRpm;
-    if (this.heartRateBpm !== null) sample.heartRateBpm = this.heartRateBpm;
+    if (this.heart) {
+      sample.heartRateBpm = Math.round(this.heart.step(this.modelPowerW, this.intervalMs / 1000));
+    } else if (this.heartRateBpm !== null && this.heartRateBpm !== 'simulated') {
+      sample.heartRateBpm = this.heartRateBpm;
+    }
     this.data.emit(sample);
   }
 

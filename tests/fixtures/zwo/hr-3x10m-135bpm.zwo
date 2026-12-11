@@ -1,0 +1,11 @@
+<workout_file>
+    <author>trainer-overlay</author>
+    <name>HR 3x10m @ 135 bpm</name>
+    <description>15 min warm-up ramp, 3 x 10 min holding 135 bpm (heart-rate ERG) with 120 s easy at 50 % FTP, 15 min cool-down ramp. Heart-rate version of Norwegian Sub-T 3x10m. OnHeartRate is a trainer-overlay extension: other apps don't read it.</description>
+    <sportType>bike</sportType>
+    <workout>
+        <Warmup Duration="900" PowerLow="0.50" PowerHigh="0.75" />
+        <IntervalsT Repeat="3" OnDuration="600" OffDuration="120" OnHeartRate="135" OffPower="0.50" />
+        <Cooldown Duration="900" PowerLow="0.70" PowerHigh="0.45" />
+    </workout>
+</workout_file>

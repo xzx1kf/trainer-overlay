@@ -26,6 +26,7 @@ html.overlay-view {
   --handle-bg: rgba(255, 255, 255, 0.08);
   --handle-text: #aaa;
   --accent-off: #fbbf24;
+  --accent-warn: #f87171;
   --label-bg: rgba(12, 12, 12, 0.85);
   --label-text: #e5e5e5;
   --label-weight: 400;
@@ -51,6 +52,7 @@ html.overlay-view[data-theme='bold'] {
   --handle-bg: rgba(255, 255, 255, 0.06);
   --handle-text: #a5b4cc;
   --accent-off: #ffc233;
+  --accent-warn: #ff5c5c;
   --label-bg: rgba(8, 10, 16, 0.92);
   --label-text: #ffffff;
   --label-weight: 600;
@@ -201,6 +203,10 @@ html.overlay-view #root {
   color: var(--accent-off);
 }
 
+.overlay .step-label.erg-warn {
+  color: var(--accent-warn);
+}
+
 .overlay .placeholder {
   margin: 0;
   color: var(--text-muted);
@@ -283,6 +289,11 @@ html.overlay-view #root {
 
 .metrics-panel .metric.off dd {
   color: var(--accent-off);
+}
+
+.metrics-panel .metric.warn dd,
+.metrics-panel .metric.warn dt {
+  color: var(--accent-warn);
 }
 
 /* --- separate windows (#36) --------------------------------------------- */

@@ -1,0 +1,14 @@
+<workout_file>
+    <author>trainer-overlay</author>
+    <name>HR ERG safety test</name>
+    <description>Manual test for heart-rate ERG (#47). 10 min warm-up ramp. 6 min holding 140 bpm. Then 4 min at 125 bpm: HR starts well above the target, so power should drop fast (3 W/s) to the range floor with the red warning until HR is within 8 bpm. 2 min easy at 50 % FTP. Then 6 min at 140 bpm: about 1 min in, while HR is still well below 140, take the strap off for about 45 s, then put it back. Power should stay flat with "No HR · holding … W"; if it keeps rising, stale readings are getting through. 10 min cool-down ramp. HeartRate is a trainer-overlay extension: other apps don't read it.</description>
+    <sportType>bike</sportType>
+    <workout>
+        <Warmup Duration="600" PowerLow="0.50" PowerHigh="0.75" />
+        <SteadyState Duration="360" HeartRate="140" />
+        <SteadyState Duration="240" HeartRate="125" />
+        <SteadyState Duration="120" Power="0.50" />
+        <SteadyState Duration="360" HeartRate="140" />
+        <Cooldown Duration="600" PowerLow="0.70" PowerHigh="0.45" />
+    </workout>
+</workout_file>

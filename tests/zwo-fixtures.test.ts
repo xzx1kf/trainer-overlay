@@ -50,6 +50,21 @@ describe('.zwo fixtures', () => {
     ]);
   });
 
+  it('hr-erg-safety-test: 140 bpm, a lower 125 bpm step, a rest, then 140 bpm again', () => {
+    const { workout, warnings } = parseZwo(fixture('hr-erg-safety-test.zwo'));
+    expect(warnings).toEqual([]);
+    expect(workout.name).toBe('HR ERG safety test');
+    expect(totalDuration(workout)).toBe(600 + 360 + 240 + 120 + 360 + 600);
+    expect(workout.steps.map((s) => [s.durationSec, s.target])).toEqual([
+      [600, { kind: 'powerRamp', from: 0.5, to: 0.75 }],
+      [360, { kind: 'heartRate', bpm: 140 }],
+      [240, { kind: 'heartRate', bpm: 125 }],
+      [120, { kind: 'power', ftpFraction: 0.5 }],
+      [360, { kind: 'heartRate', bpm: 140 }],
+      [600, { kind: 'powerRamp', from: 0.7, to: 0.45 }],
+    ]);
+  });
+
   it('norwegian-sub-t-10x3m: IntervalsRepeat file from the rider', () => {
     const { workout, warnings } = parseZwo(fixture('norwegian-sub-t-10x3m.zwo'));
     expect(warnings).toEqual([]);

@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { RollingAverage, type PowerAverageSec } from '../../../core';
+import {
+  DEFAULT_OVERLAY_LAYOUT,
+  RollingAverage,
+  type OverlayLayout,
+  type PowerAverageSec,
+  type Settings,
+} from '../../../core';
 import type { OverlayFrame } from '../../../preload/api';
 import { MetricsPanel } from './MetricsPanel';
 
@@ -14,10 +20,15 @@ export function MetricsOverlay({ frame }: { frame: OverlayFrame }) {
   const [averager] = useState(() => new RollingAverage(3000));
   const [power, setPower] = useState<Power>({ instant: undefined, average: undefined });
   const [averageSec, setAverageSec] = useState<PowerAverageSec>(3);
+  const [layout, setLayout] = useState<OverlayLayout>(DEFAULT_OVERLAY_LAYOUT);
 
   useEffect(() => {
-    void window.api.settings.get().then((s) => setAverageSec(s.powerAverageSec));
-    return window.api.settings.onChanged((s) => setAverageSec(s.powerAverageSec));
+    const apply = (s: Settings) => {
+      setAverageSec(s.powerAverageSec);
+      setLayout(s.overlays.metrics.layout);
+    };
+    void window.api.settings.get().then(apply);
+    return window.api.settings.onChanged(apply);
   }, []);
 
   // Average from every frame, keyed by the trainer sample's own timestamp.
@@ -40,6 +51,7 @@ export function MetricsOverlay({ frame }: { frame: OverlayFrame }) {
     <div className="body">
       <MetricsPanel
         frame={frame}
+        layout={layout}
         powerW={averageSec > 0 ? power.average : power.instant}
         powerLabel={averageSec > 0 ? `W · ${averageSec} s` : 'W'}
       />

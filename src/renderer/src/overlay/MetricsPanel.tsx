@@ -1,4 +1,10 @@
-import { formatDuration, formatInteger, MISSING, powerZone } from '../../../core';
+import {
+  formatDuration,
+  formatInteger,
+  MISSING,
+  powerZone,
+  type OverlayLayout,
+} from '../../../core';
 import type { OverlayFrame } from '../../../preload/api';
 
 type Ride = NonNullable<OverlayFrame['ride']>;
@@ -56,14 +62,18 @@ function Metric({
 
 /**
  * The overlay's numbers: power large, then target, cadence, heart rate and
- * the three clocks. Missing data shows as `--`.
+ * the three clocks. Missing data shows as `--`. Horizontal puts power on the
+ * left and the rest in a grid beside it; vertical (#57) puts power on top and
+ * the rest in one column below.
  */
 export function MetricsPanel({
   frame,
+  layout = 'horizontal',
   powerW,
   powerLabel,
 }: {
   frame: OverlayFrame;
+  layout?: OverlayLayout;
   /** Power to show (instant or averaged), `undefined` when there is none. */
   powerW: number | undefined;
   /** e.g. "W · 3 s". */
@@ -74,7 +84,7 @@ export function MetricsPanel({
   // The current power zone, during a ride; themes may colour the power tile by it.
   const zone = ride && powerW !== undefined && ride.ftp > 0 ? powerZone(powerW / ride.ftp) : null;
   return (
-    <div className="metrics-panel">
+    <div className={`metrics-panel ${layout}`}>
       <div className="power-cell" data-zone={zone ?? undefined}>
         <span className="value">{formatInteger(powerW)}</span>
         <span className="label">{powerLabel}</span>

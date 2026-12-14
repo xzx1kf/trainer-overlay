@@ -4,8 +4,10 @@ import {
   OVERLAY_OPACITY_MIN,
   OVERLAY_PANEL_SPECS,
   OVERLAY_PANELS,
+  overlayLayouts,
   OVERLAY_THEME_SPECS,
   OVERLAY_THEMES,
+  type OverlayLayout,
   type OverlayPanel,
   type OverlayTheme,
   type PowerAverageSec,
@@ -13,7 +15,12 @@ import {
 } from '../../core';
 import type { OverlayStatus } from '../../preload/api';
 
-/** Show/hide each overlay window, set its opacity, and reset positions. */
+const LAYOUT_TITLES: Record<OverlayLayout, string> = {
+  horizontal: 'Horizontal',
+  vertical: 'Vertical',
+};
+
+/** Show/hide each overlay window, set its opacity and layout, and reset positions. */
 export function OverlayControls({
   overlays,
   theme,
@@ -59,6 +66,26 @@ export function OverlayControls({
           }
         />
         <span className="unit">{opacity} %</span>
+        {overlayLayouts(panel).length > 1 && (
+          <>
+            <label htmlFor={`overlay-layout-${panel}`}>Layout</label>
+            <select
+              id={`overlay-layout-${panel}`}
+              value={overlays[panel].layout}
+              onChange={(e) =>
+                void window.api.settings.update({
+                  overlays: { [panel]: { layout: e.target.value as OverlayLayout } },
+                })
+              }
+            >
+              {overlayLayouts(panel).map((l) => (
+                <option key={l} value={l}>
+                  {LAYOUT_TITLES[l]}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         <span className="muted">
           {overlays[panel].enabled ? 'shows when a ride starts' : 'off for rides'}
         </span>

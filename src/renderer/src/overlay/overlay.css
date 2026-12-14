@@ -312,6 +312,61 @@ html.overlay-view #root {
   font-size: clamp(12px, min(5.5vw, 17vh), 30px);
 }
 
+/* --- vertical layout (#57) ---------------------------------------------- */
+
+/* A tall, narrow column for the side of a video: power on top, full width,
+   then one row per value with the label left and the value right. Sizes
+   follow the window's width (vw), capped by its height (vh) so all seven
+   rows still fit in a short window. */
+.metrics-panel.vertical {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
+.metrics-panel.vertical .metric-grid {
+  /* One column, at every width (beats the 6-across rule for wide windows). */
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.metrics-panel.vertical .metric {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 0.4rem;
+}
+
+/* A long label (HR ERG ♥140) wraps the value onto its own line, still on
+   the right, instead of cutting it off. */
+.metrics-panel.vertical dd {
+  margin-left: auto;
+}
+
+.overlay-metrics .metrics-panel.vertical .power-cell .value {
+  font-size: clamp(30px, min(30vw, 18vh), 150px);
+}
+
+.overlay-metrics .metrics-panel.vertical .power-cell .label {
+  font-size: clamp(10px, 7vw, 16px);
+}
+
+.overlay-metrics .metrics-panel.vertical dt {
+  font-size: clamp(9px, min(6vw, 2.8vh), 16px);
+}
+
+.overlay-metrics .metrics-panel.vertical dd {
+  font-size: clamp(13px, min(13vw, 5.5vh), 44px);
+}
+
+/* The narrow window's top bar: the title gives way to the ride controls. */
+.overlay-metrics .handle > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* --- Bold HUD: the power tile -------------------------------------------- */
 
 /* Power gets a tile of its own, filled with the current zone's colour during

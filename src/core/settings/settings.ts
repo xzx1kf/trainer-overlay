@@ -4,11 +4,15 @@
  */
 
 import {
+  DEFAULT_OVERLAY_LAYOUT,
   isOverlayPanel,
   OVERLAY_DEFAULT_OPACITY,
   OVERLAY_PANELS,
+  overlayLayouts,
+  swapLayoutBounds,
   validateOverlayBounds,
   validateOverlayOpacity,
+  type OverlayLayout,
   type OverlayPanel,
   type Rect,
 } from '../overlay/geometry';
@@ -36,6 +40,8 @@ export interface OverlayPanelSettings {
   opacity: number;
   /** Position and size; `null` = the panel's default placement. */
   bounds: Rect | null;
+  /** Horizontal strip or vertical column (#57); only metrics offers vertical. */
+  layout: OverlayLayout;
 }
 
 export interface Settings {
@@ -99,8 +105,18 @@ export const DEFAULT_SETTINGS: Settings = {
   riderWeightKg: 75,
   useSimulatedTrainer: false,
   overlays: {
-    graph: { enabled: true, opacity: OVERLAY_DEFAULT_OPACITY, bounds: null },
-    metrics: { enabled: true, opacity: OVERLAY_DEFAULT_OPACITY, bounds: null },
+    graph: {
+      enabled: true,
+      opacity: OVERLAY_DEFAULT_OPACITY,
+      bounds: null,
+      layout: DEFAULT_OVERLAY_LAYOUT,
+    },
+    metrics: {
+      enabled: true,
+      opacity: OVERLAY_DEFAULT_OPACITY,
+      bounds: null,
+      layout: DEFAULT_OVERLAY_LAYOUT,
+    },
   },
   overlayTheme: DEFAULT_OVERLAY_THEME,
   powerAverageSec: 3,
@@ -306,9 +322,29 @@ function applyOverlaysPatch(
       errors[`overlays.${panel}`] = `overlays.${panel} must be an object`;
       continue;
     }
-    for (const [field, value] of Object.entries(panelPatch as Record<string, unknown>)) {
+    const fields = panelPatch as Record<string, unknown>;
+    // Layout first: the bounds are checked against the layout they end up in.
+    if ('layout' in fields) {
+      const value = fields['layout'];
+      const layouts = overlayLayouts(panel);
+      if (!(layouts as unknown[]).includes(value)) {
+        errors[`overlays.${panel}.layout`] =
+          `overlays.${panel}.layout must be one of ${layouts.join(', ')}`;
+      } else {
+        const layout = value as OverlayLayout;
+        const { bounds } = next[panel];
+        // Switching swaps width and height, unless the patch sets bounds itself.
+        if (layout !== next[panel].layout && bounds && !('bounds' in fields)) {
+          next[panel].bounds = swapLayoutBounds(bounds, panel, layout);
+        }
+        next[panel].layout = layout;
+      }
+    }
+    for (const [field, value] of Object.entries(fields)) {
       const where = `overlays.${panel}.${field}`;
       switch (field) {
+        case 'layout':
+          break;
         case 'enabled':
           if (typeof value === 'boolean') next[panel].enabled = value;
           else errors[where] = `${where} must be true or false`;
@@ -324,7 +360,7 @@ function applyOverlaysPatch(
             next[panel].bounds = null;
             break;
           }
-          const result = validateOverlayBounds(value, panel);
+          const result = validateOverlayBounds(value, panel, next[panel].layout);
           if (result.ok) next[panel].bounds = result.value;
           else errors[where] = result.error;
           break;
@@ -342,11 +378,16 @@ function parseStoredPanel(raw: unknown, panel: OverlayPanel): OverlayPanelSettin
   const fallback = DEFAULT_SETTINGS.overlays[panel];
   const stored = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
   const opacity = validateOverlayOpacity(stored['opacity']);
-  const bounds = validateOverlayBounds(stored['bounds'], panel);
+  // Files saved before #57 have no layout: horizontal, as they were.
+  const layout = (overlayLayouts(panel) as unknown[]).includes(stored['layout'])
+    ? (stored['layout'] as OverlayLayout)
+    : fallback.layout;
+  const bounds = validateOverlayBounds(stored['bounds'], panel, layout);
   return {
     enabled: typeof stored['enabled'] === 'boolean' ? stored['enabled'] : fallback.enabled,
     opacity: opacity.ok ? opacity.value : fallback.opacity,
     bounds: bounds.ok ? bounds.value : null,
+    layout,
   };
 }
 

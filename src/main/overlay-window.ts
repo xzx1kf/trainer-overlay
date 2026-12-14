@@ -1,10 +1,15 @@
 import { BrowserWindow, screen } from 'electron';
 import {
+  keepOnScreen,
   OVERLAY_PANEL_SPECS,
   OVERLAY_PANELS,
+  overlayPanelSize,
   placeOverlay,
+  swapLayoutBounds,
+  type OverlayLayout,
   type OverlayPanel,
   type OverlayPanelSettings,
+  type Rect,
   type Settings,
 } from '../core';
 import {
@@ -25,6 +30,10 @@ export interface OverlaysOptions {
   broadcast(status: OverlayStatus): void;
 }
 
+function sameRect(a: Rect, b: Rect | null): boolean {
+  return b !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
+
 /** Wait this long after the last move/resize before saving bounds. */
 const SAVE_DELAY_MS = 400;
 
@@ -38,6 +47,8 @@ const SAVE_DELAY_MS = 400;
  */
 class OverlayWindow {
   private win: BrowserWindow | null = null;
+  /** The layout the window is sized for (its minimum size depends on it). */
+  private layout: OverlayLayout | null = null;
   visible = false;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -67,12 +78,38 @@ class OverlayWindow {
     this.visible = false;
   }
 
-  /** Apply settings that changed elsewhere (opacity, or bounds reset to default). */
+  /** Apply settings that changed elsewhere (opacity, layout, or bounds reset to default). */
   applySettings(settings: Settings): void {
     if (!this.win) return;
     const own = settings.overlays[this.panel];
     this.win.setOpacity(own.opacity);
-    if (own.bounds === null) this.win.setBounds(this.placement(settings));
+    if (own.layout !== this.layout) this.applyLayout(this.win, own.layout, own.bounds);
+    else if (own.bounds === null) this.win.setBounds(this.placement(settings));
+  }
+
+  /**
+   * Switch the window to `layout` (#57). The settings have already swapped
+   * the saved bounds; a window still at its default spot is swapped here.
+   * Either way the result is moved fully onto its screen and saved, since a
+   * tall window in a bottom corner would otherwise hang off the bottom.
+   */
+  private applyLayout(win: BrowserWindow, layout: OverlayLayout, saved: Rect | null): void {
+    const before = overlayPanelSize(this.panel, this.layout ?? layout);
+    const after = overlayPanelSize(this.panel, layout);
+    // Relax the minimum to fit both layouts while resizing, then tighten it.
+    win.setMinimumSize(
+      Math.min(before.minWidth, after.minWidth),
+      Math.min(before.minHeight, after.minHeight),
+    );
+    const wanted = saved ?? swapLayoutBounds(win.getBounds(), this.panel, layout);
+    const displays = screen.getAllDisplays().map((d) => d.workArea);
+    const bounds =
+      keepOnScreen(wanted, displays) ??
+      placeOverlay(this.panel, null, displays, screen.getPrimaryDisplay().workArea, layout);
+    win.setBounds(bounds);
+    win.setMinimumSize(after.minWidth, after.minHeight);
+    this.layout = layout;
+    if (!sameRect(bounds, saved)) this.options.savePanel(this.panel, { bounds });
   }
 
   send(channel: string, value: unknown): void {
@@ -83,16 +120,19 @@ class OverlayWindow {
     clearTimeout(this.saveTimer);
     this.win?.destroy();
     this.win = null;
+    this.layout = null;
     this.visible = false;
   }
 
   private create(): BrowserWindow {
     const settings = this.options.getSettings();
     const spec = OVERLAY_PANEL_SPECS[this.panel];
+    this.layout = settings.overlays[this.panel].layout;
+    const size = overlayPanelSize(this.panel, this.layout);
     const win = new BrowserWindow({
       ...this.placement(settings),
-      minWidth: spec.minWidth,
-      minHeight: spec.minHeight,
+      minWidth: size.minWidth,
+      minHeight: size.minHeight,
       frame: false,
       transparent: true,
       backgroundColor: '#00000000',
@@ -127,6 +167,7 @@ class OverlayWindow {
     win.on('resized', () => this.scheduleSave());
     win.on('closed', () => {
       this.win = null;
+      this.layout = null;
       this.visible = false;
     });
     win.webContents.on('did-finish-load', () => this.onLoaded(win));
@@ -138,11 +179,13 @@ class OverlayWindow {
 
   private placement(settings: Settings) {
     const displays = screen.getAllDisplays().map((d) => d.workArea);
+    const own = settings.overlays[this.panel];
     return placeOverlay(
       this.panel,
-      settings.overlays[this.panel].bounds,
+      own.bounds,
       displays,
       screen.getPrimaryDisplay().workArea,
+      own.layout,
     );
   }
 

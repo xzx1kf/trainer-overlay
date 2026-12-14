@@ -190,6 +190,21 @@ describe('SimulatedTrainer: data', () => {
     expect(samples.at(-1)).not.toHaveProperty('heartRateBpm');
   });
 
+  it('can simulate a heart rate that follows the power', async () => {
+    const { trainer, samples } = await connected({ heartRateBpm: 100, noiseW: 0 });
+    trainer.setHeartRate('simulated');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(samples.at(-1)!.heartRateBpm).toBeCloseTo(100, -1);
+    await trainer.setTargetPower(200);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    // The simulated heart's steady rate for 200 W: 60 + 0.45 × 200 = 150 bpm.
+    expect(samples.at(-1)!.heartRateBpm).toBeGreaterThanOrEqual(148);
+    expect(samples.at(-1)!.heartRateBpm).toBeLessThanOrEqual(150);
+    trainer.setHeartRate(null);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(samples.at(-1)).not.toHaveProperty('heartRateBpm');
+  });
+
   it('has 90 rpm and no HR by default', async () => {
     const { samples } = await connected();
     await vi.advanceTimersByTimeAsync(500);

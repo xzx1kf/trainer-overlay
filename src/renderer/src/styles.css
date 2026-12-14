@@ -107,6 +107,10 @@ body {
   color: #fbbf24;
 }
 
+.ride .erg-warn {
+  color: #f87171;
+}
+
 .overlay-controls input[type='range'] {
   width: 10rem;
 }
@@ -152,13 +156,25 @@ button.link {
   cursor: pointer;
 }
 
-.hr-range input[aria-invalid='true'] {
+.hr-range .field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hr-range input[aria-invalid='true'],
+.hr-erg input[aria-invalid='true'] {
   outline: 2px solid #f87171;
 }
 
-.hr-range .error {
+.hr-range .error,
+.hr-erg .error {
   flex-basis: 100%;
   margin: 0;
+}
+
+.hr-erg input {
+  width: 4rem;
 }
 
 .overlay-controls .overlay-name {

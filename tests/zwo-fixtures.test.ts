@@ -22,6 +22,49 @@ describe('.zwo fixtures', () => {
     expect(workout.steps.at(-1)?.target).toEqual({ kind: 'powerRamp', from: 0.7, to: 0.45 });
   });
 
+  it('hr-10x3m-140bpm: heart-rate intervals with power recoveries', () => {
+    const { workout, warnings } = parseZwo(fixture('hr-10x3m-140bpm.zwo'));
+    expect(warnings).toEqual([]);
+    expect(workout.name).toBe('HR 10x3m @ 140 bpm');
+    // 15 min warm-up + 10 x (3 min at 140 bpm + 1 min at 50 %) + 15 min cool-down
+    expect(workout.steps).toHaveLength(1 + 20 + 1);
+    expect(totalDuration(workout)).toBe(900 + 10 * 240 + 900);
+    expect(workout.steps[0]?.target).toEqual({ kind: 'powerRamp', from: 0.5, to: 0.75 });
+    expect(workout.steps.slice(1, 3)).toEqual([
+      { durationSec: 180, target: { kind: 'heartRate', bpm: 140 }, label: 'Interval 1/10' },
+      { durationSec: 60, target: { kind: 'power', ftpFraction: 0.5 }, label: 'Recovery 1/10' },
+    ]);
+    expect(workout.steps.at(-1)?.target).toEqual({ kind: 'powerRamp', from: 0.7, to: 0.45 });
+  });
+
+  it('hr-6x5m-140bpm: heart-rate version of the 6x5m', () => {
+    const { workout, warnings } = parseZwo(fixture('hr-6x5m-140bpm.zwo'));
+    expect(warnings).toEqual([]);
+    expect(workout.name).toBe('HR 6x5m @ 140 bpm');
+    // 15 min warm-up + 6 x (5 min at 140 bpm + 90 s at 50 %) + 15 min cool-down
+    expect(workout.steps).toHaveLength(1 + 12 + 1);
+    expect(totalDuration(workout)).toBe(900 + 6 * 390 + 900);
+    expect(workout.steps.slice(1, 3)).toEqual([
+      { durationSec: 300, target: { kind: 'heartRate', bpm: 140 }, label: 'Interval 1/6' },
+      { durationSec: 90, target: { kind: 'power', ftpFraction: 0.5 }, label: 'Recovery 1/6' },
+    ]);
+  });
+
+  it('hr-erg-safety-test: 140 bpm, a lower 125 bpm step, a rest, then 140 bpm again', () => {
+    const { workout, warnings } = parseZwo(fixture('hr-erg-safety-test.zwo'));
+    expect(warnings).toEqual([]);
+    expect(workout.name).toBe('HR ERG safety test');
+    expect(totalDuration(workout)).toBe(600 + 360 + 240 + 120 + 360 + 600);
+    expect(workout.steps.map((s) => [s.durationSec, s.target])).toEqual([
+      [600, { kind: 'powerRamp', from: 0.5, to: 0.75 }],
+      [360, { kind: 'heartRate', bpm: 140 }],
+      [240, { kind: 'heartRate', bpm: 125 }],
+      [120, { kind: 'power', ftpFraction: 0.5 }],
+      [360, { kind: 'heartRate', bpm: 140 }],
+      [600, { kind: 'powerRamp', from: 0.7, to: 0.45 }],
+    ]);
+  });
+
   it('norwegian-sub-t-10x3m: IntervalsRepeat file from the rider', () => {
     const { workout, warnings } = parseZwo(fixture('norwegian-sub-t-10x3m.zwo'));
     expect(warnings).toEqual([]);

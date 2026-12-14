@@ -1,5 +1,9 @@
 export { Emitter, type Unsubscribe } from './emitter';
-export { SimulatedTrainer, type SimulatedTrainerOptions } from './simulated-trainer';
+export {
+  SimulatedTrainer,
+  type SimulatedHeartRate,
+  type SimulatedTrainerOptions,
+} from './simulated-trainer';
 export {
   normalizeTargetWatts,
   type ConnectionState,

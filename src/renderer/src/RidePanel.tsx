@@ -95,7 +95,7 @@ export function RidePanel({
         </div>
         <div>
           <dt>Trainer</dt>
-          <dd className={erg.off ? 'erg-off' : undefined}>{erg.text}</dd>
+          <dd className={erg.warn ? 'erg-warn' : erg.off ? 'erg-off' : undefined}>{erg.text}</dd>
         </div>
       </dl>
       <div className="row">

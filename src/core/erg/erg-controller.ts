@@ -5,7 +5,11 @@
  *
  * - power step / ramp → `round(ftp × fraction)` W, sent only when the watt
  *   value changes (the player emits ramp updates at most ~1 Hz)
- * - heart-rate and free-ride steps → ERG released (ERG for HR comes later)
+ * - heart-rate step → heart-rate ERG (#47): a {@link HeartRateController}
+ *   picks the watts to hold heart rate at the target, from the heart rate fed
+ *   in with {@link ErgController.updateHeartRate}. A repeat of the last
+ *   heart-rate step (same target) starts at the power that one ended at.
+ * - free-ride step → ERG released
  * - paused → a low ERG target (default 50 % FTP) or left as it was
  * - finished → ERG released
  *
@@ -14,10 +18,12 @@
  * target is sent again.
  */
 import type { PlayerState, TargetChange, WorkoutPlayer } from '../player/player';
+import { HEART_RATE_MAX_AGE_MS } from '../sensors/live-data';
 import { Emitter, type Unsubscribe } from '../trainer/emitter';
 import type { Trainer } from '../trainer/trainer';
 import { toWatts } from '../workout/timeline';
-import type { InstantTarget } from '../workout/types';
+import type { HeartRateTarget, InstantTarget } from '../workout/types';
+import { HeartRateController, type HeartRateControlStatus } from './heart-rate-controller';
 
 /** What the controller is doing, for the UI. */
 export type ErgMode =
@@ -25,10 +31,35 @@ export type ErgMode =
   | { kind: 'idle' }
   /** Holding the workout's power target. */
   | { kind: 'erg'; watts: number }
+  /**
+   * Heart-rate ERG: holding `watts`, chosen to bring heart rate to
+   * `targetBpm`. `status` says whether heart rate is missing (power held) or
+   * well above the target (power dropping fast).
+   */
+  | { kind: 'heartRate'; targetBpm: number; watts: number; status: HeartRateControlStatus }
   /** Paused: holding `watts`, or `null` when the trainer is left as it was. */
   | { kind: 'paused'; watts: number | null }
   /** ERG released: the rider sets the power. */
-  | { kind: 'released'; reason: 'free' | 'heartRate' | 'finished' };
+  | { kind: 'released'; reason: 'free' | 'finished' };
+
+/** How heart-rate ERG works out its targets and limits. */
+export interface HeartRateErgSettings {
+  /** Lactate threshold heart rate, bpm: resolves % LTHR targets. */
+  lthr: number;
+  /** Lowest power, as a fraction of FTP. */
+  minFtpFraction: number;
+  /** Highest power, as a fraction of FTP. */
+  maxFtpFraction: number;
+}
+
+export const DEFAULT_HEART_RATE_ERG: HeartRateErgSettings = {
+  lthr: 160,
+  minFtpFraction: 0.4,
+  maxFtpFraction: 0.85,
+};
+
+/** Heart-rate ERG re-evaluates the power at most this often. */
+const HEART_RATE_STEP_MS = 1000;
 
 export interface ErgControllerOptions {
   player: WorkoutPlayer;
@@ -40,6 +71,10 @@ export interface ErgControllerOptions {
    * trainer at the step's target. Default 0.5.
    */
   pauseFtpFraction?: number | null;
+  /** Heart-rate ERG settings. Change later with {@link ErgController.setHeartRateSettings}. */
+  heartRate?: HeartRateErgSettings;
+  /** Monotonic clock in ms, for heart-rate ERG. Default `performance.now()`. */
+  now?: () => number;
 }
 
 /** A trainer command: watts, or `null` to release ERG. */
@@ -49,7 +84,21 @@ export class ErgController {
   private readonly player: WorkoutPlayer;
   private readonly trainer: Trainer;
   private readonly pauseFtpFraction: number | null;
+  private readonly now: () => number;
   private ftp: number;
+  private hrSettings: HeartRateErgSettings;
+
+  /** Latest heart rate fed in, and when; `null` bpm = none. */
+  private heartRate: { bpm: number | null; atMs: number } = { bpm: null, atMs: -Infinity };
+  /** Present while a heart-rate step is under way (running or paused). */
+  private hrControl: HeartRateController | undefined;
+  private lastHrStepMs = -Infinity;
+  /** The target the current heart-rate step is steering to. */
+  private hrTargetBpm: number | undefined;
+  /** The last workout power held, to start heart-rate ERG from. */
+  private lastErgWatts: number | undefined;
+  /** Where the last heart-rate step ended, to start the next one at the same target from. */
+  private lastHrStep: { targetBpm: number; watts: number } | undefined;
 
   private _mode: ErgMode = { kind: 'idle' };
   /** Last known player state and target, to recompute when FTP changes. */
@@ -75,6 +124,8 @@ export class ErgController {
       throw new RangeError(`pauseFtpFraction must be >= 0 or null, got ${pause}`);
     }
     this.pauseFtpFraction = pause;
+    this.hrSettings = checkHeartRateSettings(options.heartRate ?? DEFAULT_HEART_RATE_ERG);
+    this.now = options.now ?? (() => performance.now());
 
     // Pick up a player that is already under way.
     const snapshot = this.player.snapshot();
@@ -100,6 +151,30 @@ export class ErgController {
   setFtp(ftp: number): void {
     this.ftp = checkFtp(ftp);
     this.update();
+  }
+
+  /** Use new heart-rate ERG settings; the power range applies at once. */
+  setHeartRateSettings(settings: HeartRateErgSettings): void {
+    this.hrSettings = checkHeartRateSettings(settings);
+    this.update();
+  }
+
+  /**
+   * The rider's current heart rate, or `null` when there is none (no strap,
+   * no contact). Call it with every reading, or at least every second: in a
+   * heart-rate step it moves the power, and a reading older than 5 s counts
+   * as none.
+   */
+  updateHeartRate(bpm: number | null): void {
+    const now = this.now();
+    this.heartRate = { bpm, atMs: now };
+    if (
+      this.hrControl &&
+      this._mode.kind === 'heartRate' &&
+      now - this.lastHrStepMs >= HEART_RATE_STEP_MS
+    ) {
+      this.update();
+    }
   }
 
   onModeChange(listener: (mode: ErgMode) => void): Unsubscribe {
@@ -129,6 +204,7 @@ export class ErgController {
 
   /** Work out the mode and command from the player, then send if needed. */
   private update(): void {
+    this.syncHeartRateControl();
     const mode = this.modeFor(this.playerState, this.playerTarget);
     if (!sameMode(mode, this._mode)) {
       this._mode = mode;
@@ -139,6 +215,10 @@ export class ErgController {
         this.desired = undefined;
         break;
       case 'erg':
+        this.desired = mode.watts;
+        this.lastErgWatts = mode.watts;
+        break;
+      case 'heartRate':
         this.desired = mode.watts;
         break;
       case 'paused':
@@ -166,8 +246,70 @@ export class ErgController {
       case 'running':
         if (!target) return { kind: 'idle' };
         if (target.kind === 'power') return { kind: 'erg', watts: toWatts(target, this.ftp)! };
-        return { kind: 'released', reason: target.kind };
+        if (target.kind === 'heartRate' && this.hrControl) {
+          return {
+            kind: 'heartRate',
+            targetBpm: this.targetBpm(target),
+            watts: this.hrControl.watts,
+            status: this.hrControl.status,
+          };
+        }
+        return { kind: 'released', reason: 'free' };
     }
+  }
+
+  /**
+   * Start, step, pause or end heart-rate control to match the player. Steps
+   * at most once a second while a heart-rate step runs.
+   */
+  private syncHeartRateControl(): void {
+    const target = this.playerTarget?.kind === 'heartRate' ? this.playerTarget : null;
+    if (!target || (this.playerState !== 'running' && this.playerState !== 'paused')) {
+      if (this.hrControl && this.hrTargetBpm !== undefined) {
+        this.lastHrStep = { targetBpm: this.hrTargetBpm, watts: this.hrControl.watts };
+      }
+      this.hrControl = undefined;
+      this.hrTargetBpm = undefined;
+      return;
+    }
+    const targetBpm = this.targetBpm(target);
+    const min = this.hrSettings.minFtpFraction * this.ftp;
+    const max = this.hrSettings.maxFtpFraction * this.ftp;
+    if (!this.hrControl) {
+      // Warm start: a repeat of the last heart-rate step (same target, e.g.
+      // the next rep after a recovery) starts where that one ended, so heart
+      // rate gets back to the target sooner. Otherwise carry on from the
+      // power just ridden; else the bottom of the range. Clamped either way.
+      const warm = this.lastHrStep?.targetBpm === targetBpm ? this.lastHrStep.watts : undefined;
+      this.hrControl = new HeartRateController({
+        minWatts: min,
+        maxWatts: max,
+        initialWatts: warm ?? this.lastErgWatts ?? min,
+      });
+      this.lastHrStepMs = -Infinity;
+    } else {
+      this.hrControl.setRange(min, max);
+    }
+    this.hrTargetBpm = targetBpm;
+    if (this.playerState === 'paused') {
+      // Time paused is not time to move the power.
+      this.hrControl.suspend();
+      this.lastHrStepMs = -Infinity;
+      return;
+    }
+    const now = this.now();
+    if (now - this.lastHrStepMs < HEART_RATE_STEP_MS) return;
+    this.lastHrStepMs = now;
+    const fresh = now - this.heartRate.atMs <= HEART_RATE_MAX_AGE_MS;
+    this.hrControl.update({
+      timeSec: now / 1000,
+      heartRateBpm: fresh ? this.heartRate.bpm : null,
+      targetBpm,
+    });
+  }
+
+  private targetBpm(target: HeartRateTarget): number {
+    return 'bpm' in target ? target.bpm : Math.round(target.lthrFraction * this.hrSettings.lthr);
   }
 
   /** Send `desired` until the trainer holds it. One command in flight at a time. */
@@ -201,6 +343,17 @@ function checkFtp(ftp: number): number {
     throw new RangeError(`FTP must be a positive number of watts, got ${ftp}`);
   }
   return ftp;
+}
+
+function checkHeartRateSettings(settings: HeartRateErgSettings): HeartRateErgSettings {
+  const { lthr, minFtpFraction: min, maxFtpFraction: max } = settings;
+  if (!(Number.isFinite(lthr) && lthr > 0)) {
+    throw new RangeError(`LTHR must be a positive number of bpm, got ${lthr}`);
+  }
+  if (!(Number.isFinite(min) && Number.isFinite(max) && min >= 0 && min < max)) {
+    throw new RangeError(`Heart-rate ERG range must satisfy 0 <= min < max, got ${min}–${max}`);
+  }
+  return { ...settings };
 }
 
 function sameMode(a: ErgMode, b: ErgMode): boolean {

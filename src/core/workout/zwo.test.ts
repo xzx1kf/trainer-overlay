@@ -123,6 +123,76 @@ describe('parseZwo: intervals', () => {
   });
 });
 
+describe('parseZwo: heart-rate targets (our extension)', () => {
+  it('reads HeartRate (bpm) and HeartRateLthr on SteadyState, in place of Power', () => {
+    const { workout } = parseZwo(
+      zwo(
+        '<SteadyState Duration="180" HeartRate="140"/>' +
+          '<SteadyState Duration="60" HeartRateLthr="0.9" Power="0.7"/>',
+      ),
+    );
+    expect(workout.steps.map((s) => s.target)).toEqual([
+      { kind: 'heartRate', bpm: 140 },
+      { kind: 'heartRate', lthrFraction: 0.9 },
+    ]);
+  });
+
+  it('reads OnHeartRate with a power recovery on IntervalsT', () => {
+    const { workout } = parseZwo(
+      zwo(
+        '<IntervalsT Repeat="2" OnDuration="180" OffDuration="60" OnHeartRate="140" OffPower="0.5"/>',
+      ),
+    );
+    expect(workout.steps.map((s) => [s.label, s.target])).toEqual([
+      ['Interval 1/2', { kind: 'heartRate', bpm: 140 }],
+      ['Recovery 1/2', { kind: 'power', ftpFraction: 0.5 }],
+      ['Interval 2/2', { kind: 'heartRate', bpm: 140 }],
+      ['Recovery 2/2', { kind: 'power', ftpFraction: 0.5 }],
+    ]);
+  });
+
+  it('reads OffHeartRateLthr on IntervalsT', () => {
+    const { workout } = parseZwo(
+      zwo(
+        '<IntervalsT Repeat="1" OnDuration="60" OffDuration="60" OnPower="1" OffHeartRateLthr="0.75"/>',
+      ),
+    );
+    expect(workout.steps[1]!.target).toEqual({ kind: 'heartRate', lthrFraction: 0.75 });
+  });
+
+  it.each([
+    [
+      'a fractional bpm',
+      '<SteadyState Duration="60" HeartRate="140.5"/>',
+      'is not a whole number from 30 to 230',
+    ],
+    [
+      'a bpm out of range',
+      '<SteadyState Duration="60" HeartRate="250"/>',
+      'is not a whole number from 30 to 230',
+    ],
+    [
+      'a zero LTHR fraction',
+      '<SteadyState Duration="60" HeartRateLthr="0"/>',
+      'is not a fraction of LTHR',
+    ],
+    [
+      'an LTHR percentage',
+      '<SteadyState Duration="60" HeartRateLthr="95"/>',
+      'is not a fraction of LTHR',
+    ],
+    [
+      'both bpm and LTHR',
+      '<SteadyState Duration="60" HeartRate="140" HeartRateLthr="0.9"/>',
+      'give HeartRate or HeartRateLthr, not both',
+    ],
+  ])('rejects %s', (_, step, message) => {
+    const error = parseError(zwo(step));
+    expect(error.code).toBe('invalid-attribute');
+    expect(error.message).toContain(message);
+  });
+});
+
 describe('parseZwo: metadata and leniency', () => {
   it('reads name and description', () => {
     const { workout } = parseZwo(

@@ -56,9 +56,14 @@ export interface Settings {
   restingHr: number;
   /** Maximum heart rate in whole bpm: the top of the graph's HR scale. */
   maxHr: number;
+  /** Lactate threshold heart rate in whole bpm: the basis of % LTHR targets (#47). */
+  lthr: number;
+  /** Heart-rate ERG keeps power at or above this fraction of FTP (#47). */
+  hrErgMinFtp: number;
+  /** Heart-rate ERG keeps power at or below this fraction of FTP (#47). */
+  hrErgMaxFtp: number;
   /** Upload each saved ride to intervals.icu (when an API key is set). */
   intervalsAutoUpload: boolean;
-  // Later: lthr (bpm) for heart-rate targets.
 }
 
 export const POWER_AVERAGE_OPTIONS = [0, 3] as const;
@@ -84,6 +89,10 @@ export const WEIGHT_MAX_KG = 200;
 export const HR_MIN = 30;
 export const HR_MAX = 230;
 
+/** Bounds of the heart-rate ERG power range, as fractions of FTP. */
+export const HR_ERG_FTP_MIN = 0.2;
+export const HR_ERG_FTP_MAX = 1.5;
+
 export const DEFAULT_SETTINGS: Settings = {
   version: SETTINGS_VERSION,
   ftp: 200,
@@ -97,6 +106,9 @@ export const DEFAULT_SETTINGS: Settings = {
   powerAverageSec: 3,
   restingHr: 50,
   maxHr: 180,
+  lthr: 160,
+  hrErgMinFtp: 0.4,
+  hrErgMaxFtp: 0.85,
   intervalsAutoUpload: true,
 };
 
@@ -139,6 +151,39 @@ export function validateHeartRate(value: unknown, what: string): Validation<numb
     return { ok: false, error: `${what} must be between ${HR_MIN} and ${HR_MAX} bpm` };
   }
   return { ok: true, value };
+}
+
+/**
+ * Resting, LTHR and max heart rate must be in order: resting < LTHR ≤ max.
+ * Returns the message, or `null` when they are.
+ */
+export function checkHeartRateOrder(hr: {
+  restingHr: number;
+  lthr: number;
+  maxHr: number;
+}): string | null {
+  if (hr.restingHr >= hr.maxHr) return 'Resting heart rate must be below max heart rate';
+  if (hr.lthr <= hr.restingHr) return 'LTHR must be above resting heart rate';
+  if (hr.lthr > hr.maxHr) return 'LTHR must not be above max heart rate';
+  return null;
+}
+
+/**
+ * One end of the heart-rate ERG power range: a fraction of FTP within
+ * {@link HR_ERG_FTP_MIN}–{@link HR_ERG_FTP_MAX}, rounded to whole percent.
+ */
+export function validateHrErgFtp(value: unknown, what: string): Validation<number> {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return { ok: false, error: `${what} must be a number` };
+  }
+  if (value < HR_ERG_FTP_MIN || value > HR_ERG_FTP_MAX) {
+    return {
+      ok: false,
+      error: `${what} must be between ${HR_ERG_FTP_MIN * 100} and ${HR_ERG_FTP_MAX * 100} % FTP`,
+    };
+  }
+  // Whole percent, without float noise (0.85 is stored as 0.85, not 0.8500000001).
+  return { ok: true, value: Math.round(value * 100) / 100 };
 }
 
 export type SettingsUpdate =
@@ -203,15 +248,39 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
         else errors[key] = result.error;
         break;
       }
+      case 'lthr': {
+        const result = validateHeartRate(value, 'LTHR');
+        if (result.ok) next.lthr = result.value;
+        else errors[key] = result.error;
+        break;
+      }
+      case 'hrErgMinFtp': {
+        const result = validateHrErgFtp(value, 'HR ERG minimum power');
+        if (result.ok) next.hrErgMinFtp = result.value;
+        else errors[key] = result.error;
+        break;
+      }
+      case 'hrErgMaxFtp': {
+        const result = validateHrErgFtp(value, 'HR ERG maximum power');
+        if (result.ok) next.hrErgMaxFtp = result.value;
+        else errors[key] = result.error;
+        break;
+      }
       default:
         errors[key] = `Unknown setting "${key}"`;
     }
   }
 
-  // Checked on the result, so a patch that moves both values together works.
-  if (!errors['restingHr'] && !errors['maxHr'] && next.restingHr >= next.maxHr) {
-    const field = 'restingHr' in patch ? 'restingHr' : 'maxHr';
-    errors[field] = 'Resting heart rate must be below max heart rate';
+  // Checked on the result, so a patch that moves several values together works.
+  // The error goes on the first patched field.
+  const hrFields = ['restingHr', 'lthr', 'maxHr'] as const;
+  if (hrFields.every((f) => !errors[f])) {
+    const order = checkHeartRateOrder(next);
+    if (order) errors[hrFields.find((f) => f in patch) ?? 'restingHr'] = order;
+  }
+  if (!errors['hrErgMinFtp'] && !errors['hrErgMaxFtp'] && next.hrErgMinFtp >= next.hrErgMaxFtp) {
+    const field = 'hrErgMinFtp' in patch ? 'hrErgMinFtp' : 'hrErgMaxFtp';
+    errors[field] = 'HR ERG minimum power must be below the maximum';
   }
 
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, settings: next };
@@ -318,6 +387,18 @@ export function parseStoredSettings(raw: unknown): Settings {
     resting.ok && max.ok && resting.value < max.value
       ? { restingHr: resting.value, maxHr: max.value }
       : { restingHr: DEFAULT_SETTINGS.restingHr, maxHr: DEFAULT_SETTINGS.maxHr };
+  // LTHR must fit between them; otherwise the default, moved inside if need be.
+  const lthr = validateHeartRate(stored['lthr'], 'LTHR');
+  const lthrValue =
+    lthr.ok && checkHeartRateOrder({ ...hrPair, lthr: lthr.value }) === null
+      ? lthr.value
+      : Math.min(hrPair.maxHr, Math.max(hrPair.restingHr + 1, DEFAULT_SETTINGS.lthr));
+  const ergMin = validateHrErgFtp(stored['hrErgMinFtp'], 'min');
+  const ergMax = validateHrErgFtp(stored['hrErgMaxFtp'], 'max');
+  const hrErgRange =
+    ergMin.ok && ergMax.ok && ergMin.value < ergMax.value
+      ? { hrErgMinFtp: ergMin.value, hrErgMaxFtp: ergMax.value }
+      : { hrErgMinFtp: DEFAULT_SETTINGS.hrErgMinFtp, hrErgMaxFtp: DEFAULT_SETTINGS.hrErgMaxFtp };
   return {
     version: SETTINGS_VERSION,
     ftp: ftp.ok ? ftp.value : DEFAULT_SETTINGS.ftp,
@@ -334,6 +415,8 @@ export function parseStoredSettings(raw: unknown): Settings {
       ? stored['powerAverageSec']
       : DEFAULT_SETTINGS.powerAverageSec,
     ...hrPair,
+    lthr: lthrValue,
+    ...hrErgRange,
     intervalsAutoUpload:
       typeof stored['intervalsAutoUpload'] === 'boolean'
         ? stored['intervalsAutoUpload']

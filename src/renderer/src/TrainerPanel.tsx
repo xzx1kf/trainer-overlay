@@ -3,6 +3,7 @@ import {
   FecTrainer,
   mergeLiveData,
   SimulatedTrainer,
+  type HeartRateErgSettings,
   type HeartRateReading,
   type Trainer,
   type Workout,
@@ -22,9 +23,12 @@ export function TrainerPanel({
   ftp,
   workout,
   heartRate,
+  heartRateErg,
 }: {
   useSimulatedTrainer: boolean;
   ftp: number;
+  /** LTHR and power range for heart-rate steps. */
+  heartRateErg: HeartRateErgSettings;
   /** The open workout, ridden when Start is pressed. */
   workout: Workout | null;
   /** Latest reading from the heart-rate strap, if one is connected. */
@@ -48,7 +52,7 @@ export function TrainerPanel({
     heartRate,
     Math.max(trainerLatest?.timestamp ?? 0, heartRate?.timestamp ?? 0),
   );
-  const ride = useRide(trainer, ftp, latest);
+  const ride = useRide(trainer, ftp, heartRateErg, latest);
   const riding = ride.view?.snapshot.state === 'running' || ride.view?.snapshot.state === 'paused';
   const [overlayStatus, setOverlayStatus] = useState<OverlayStatus | null>(null);
 
@@ -185,6 +189,8 @@ export function TrainerPanel({
 function SimulatorControls({ trainer }: { trainer: SimulatedTrainer }) {
   const [cadence, setCadence] = useState(String(DEFAULT_SIM_CADENCE));
   const [heartRate, setHeartRate] = useState('');
+  // A simulated heart that follows the power, for trying heart-rate ERG without a strap.
+  const [followPower, setFollowPower] = useState(false);
 
   // Empty input = sensor absent.
   const parse = (value: string) => (value.trim() === '' ? null : Math.max(0, Number(value)));
@@ -210,11 +216,23 @@ function SimulatorControls({ trainer }: { trainer: SimulatedTrainer }) {
         min={0}
         placeholder="none"
         value={heartRate}
+        disabled={followPower}
         onChange={(e) => {
           setHeartRate(e.target.value);
           trainer.setHeartRate(parse(e.target.value));
         }}
       />
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={followPower}
+          onChange={(e) => {
+            setFollowPower(e.target.checked);
+            trainer.setHeartRate(e.target.checked ? 'simulated' : parse(heartRate));
+          }}
+        />
+        HR follows power
+      </label>
     </div>
   );
 }

@@ -21,10 +21,11 @@ function targetCell(ride: Ride | null): TargetCell {
     case 'erg':
       return plain(String(mode.watts));
     case 'heartRate':
-      // "HR ERG ♥130" over the watts it is holding; without HR, a warning.
+      // "HR ERG ♥130" over the watts it is holding. Without HR the label says
+      // so and the value stays just the watts, which fits the narrowest tile.
       return {
-        label: `HR ERG ♥${mode.targetBpm}`,
-        value: mode.status === 'noHeartRate' ? `no HR ${mode.watts}` : String(mode.watts),
+        label: `${mode.status === 'noHeartRate' ? 'no HR' : 'HR ERG'} ♥${mode.targetBpm}`,
+        value: String(mode.watts),
         warn: mode.status !== 'tracking',
       };
     case 'paused':

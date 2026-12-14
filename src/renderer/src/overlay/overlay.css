@@ -367,6 +367,29 @@ html.overlay-view #root {
   text-overflow: ellipsis;
 }
 
+/* A vertical window near its minimum width: no room for the click-through
+   hint, and tighter buttons, so the hide button isn't cut off. */
+@media (max-width: 160px) {
+  .overlay-metrics .handle {
+    gap: 0.2rem;
+    padding: 0 0.1rem 0 0.3rem;
+  }
+
+  .overlay-metrics .handle .hint {
+    display: none;
+  }
+
+  /* The title takes the hint's place, keeping the buttons on the right. */
+  .overlay-metrics .handle > span:first-child {
+    flex: 1;
+  }
+
+  .overlay-metrics .handle .controls button,
+  .overlay-metrics .handle .close {
+    padding: 0 0.15rem;
+  }
+}
+
 /* --- Bold HUD: the power tile -------------------------------------------- */
 
 /* Power gets a tile of its own, filled with the current zone's colour during

@@ -16,3 +16,4 @@ export * from './sensors';
 export * from './fit';
 export * from './recording';
 export * from './lifecycle';
+export * from './intervals';

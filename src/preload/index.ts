@@ -8,6 +8,7 @@ import {
   type OverlayFrame,
   type OverlayStatus,
   type IntervalsAccount,
+  type PlannedWorkoutsResult,
   type RideCommand,
   type RideUploadStatus,
   type SetIntervalsKeyResult,
@@ -102,6 +103,8 @@ const api: TrainerOverlayApi = {
       ipcRenderer.invoke(IpcChannel.getRideUpload, path) as Promise<RideUploadStatus | null>,
     onUpload: (listener) => subscribe<RideUploadStatus>(IpcChannel.rideUpload, listener),
     retryUpload: (path) => ipcRenderer.invoke(IpcChannel.retryRideUpload, path) as Promise<void>,
+    listPlanned: () =>
+      ipcRenderer.invoke(IpcChannel.listPlannedWorkouts) as Promise<PlannedWorkoutsResult>,
   },
 };
 

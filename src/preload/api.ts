@@ -8,6 +8,7 @@ import type {
   InstantTarget,
   LiveData,
   OverlayPanel,
+  PlannedWorkout,
   PlayerState,
   Settings,
   SettingsPatch,
@@ -69,6 +70,8 @@ export const IpcChannel = {
   rideUpload: 'intervals:upload',
   /** Renderer -> main: try a failed upload again. */
   retryRideUpload: 'intervals:retry-upload',
+  /** Renderer -> main: planned workouts on the intervals.icu calendar, today and the next days. */
+  listPlannedWorkouts: 'intervals:list-planned',
 } as const;
 
 /** Largest ride file we accept: a 10-hour ride at 1 Hz is well under 2 MB. */
@@ -201,12 +204,16 @@ export interface RideFileInfo {
   workoutName: string;
   /** Ride start, Unix ms: the file is named after it. */
   startMs: number;
+  /** The intervals.icu planned workout ridden: the upload is paired with it (#48). */
+  pairedEventId?: number;
 }
 
 export interface SavedRide {
   /** Full path, for display and to pass back to export / show in folder. */
   path: string;
   fileName: string;
+  /** As given in {@link RideFileInfo}. */
+  pairedEventId?: number;
 }
 
 export interface RidesApi {
@@ -244,6 +251,23 @@ export interface RideUploadStatus {
   willRetry?: boolean;
 }
 
+/** Planned workouts from the intervals.icu calendar, or why there are none to show. */
+export type PlannedWorkoutsResult =
+  | {
+      ok: true;
+      workouts: PlannedWorkout[];
+      /** The local dates asked for, yyyy-MM-dd, inclusive. */
+      oldest: string;
+      newest: string;
+    }
+  | {
+      ok: false;
+      /** no-key: none set; auth: refused; offline: no connection; error: anything else. */
+      reason: 'no-key' | 'auth' | 'offline' | 'error';
+      /** A sentence to show the rider. */
+      error: string;
+    };
+
 /** Longest API key accepted (intervals.icu keys are short; this just bounds input). */
 export const MAX_INTERVALS_KEY_LENGTH = 200;
 
@@ -257,6 +281,8 @@ export interface IntervalsApi {
   getUpload(path: string): Promise<RideUploadStatus | null>;
   onUpload(listener: (status: RideUploadStatus) => void): () => void;
   retryUpload(path: string): Promise<void>;
+  /** Planned workouts for today and the next days. */
+  listPlanned(): Promise<PlannedWorkoutsResult>;
 }
 
 export interface TrainerOverlayApi {

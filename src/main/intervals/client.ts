@@ -8,7 +8,11 @@
  *   reads the file's manufacturer, "DEVELOPMENT" for this app).
  *   intervals.icu de-duplicates by a hash of the file: 201 = created,
  *   200 = all duplicates.
+ *   Query `paired_event_id` links the ride to the planned workout it was for.
  * - Test a key: GET /api/v1/athlete/0 → { id, name }.
+ * - Planned workouts (#48): GET /api/v1/athlete/0/events with `oldest` and
+ *   `newest` (local dates, inclusive), `category=WORKOUT` and `resolve=true`
+ *   (adds `_power` / `_hr` in watts and bpm to each step of `workout_doc`).
  *
  * Source: the intervals.icu API docs (OpenAPI spec at /api/v1/docs) and the
  * "API access to Intervals.icu" forum guide.
@@ -92,11 +96,30 @@ export class IntervalsClient {
     return { id: String(id), name: typeof name === 'string' && name ? name : String(id) };
   }
 
-  /** Upload a .fit file as a new activity. */
-  async uploadFit(apiKey: string, bytes: Uint8Array, fileName: string): Promise<UploadResult> {
+  /**
+   * Planned workouts between two local dates (yyyy-MM-dd, inclusive), with
+   * their targets resolved. The reply is returned as sent: parse it with
+   * `parsePlannedEvents`.
+   */
+  async listPlannedEvents(apiKey: string, oldest: string, newest: string): Promise<unknown> {
+    const query = new URLSearchParams({ oldest, newest, category: 'WORKOUT', resolve: 'true' });
+    return this.request(apiKey, `/api/v1/athlete/0/events?${query}`, { method: 'GET' });
+  }
+
+  /**
+   * Upload a .fit file as a new activity, paired with the planned workout
+   * (`pairedEventId`, an intervals.icu event id) when it was ridden from one.
+   */
+  async uploadFit(
+    apiKey: string,
+    bytes: Uint8Array,
+    fileName: string,
+    pairedEventId?: number,
+  ): Promise<UploadResult> {
     const form = new FormData();
     form.append('file', new Blob([new Uint8Array(bytes)]), fileName);
     const query = new URLSearchParams({ device_name: INTERVALS_DEVICE_NAME });
+    if (pairedEventId !== undefined) query.set('paired_event_id', String(pairedEventId));
     const { body, status } = await this.requestWithStatus(
       apiKey,
       `/api/v1/athlete/0/activities?${query}`,

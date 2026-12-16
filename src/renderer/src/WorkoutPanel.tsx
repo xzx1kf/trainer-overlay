@@ -1,12 +1,15 @@
-import { useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import {
   formatDuration,
   loadWorkoutFile,
+  plannedWorkoutToWorkout,
   summarizeWorkout,
+  type PlannedWorkout,
   type Workout,
   type WorkoutLoad,
 } from '../../core';
 import { MAX_WORKOUT_FILE_BYTES } from '../../preload/api';
+import { PlannedWorkouts } from './PlannedWorkouts';
 import { sampleWorkout } from './sampleWorkout';
 import { WorkoutPreview } from './WorkoutPreview';
 
@@ -34,8 +37,9 @@ function SummaryLine({ workout }: { workout: Workout }) {
 }
 
 /**
- * Open a workout: file dialog, drag-and-drop, or the built-in sample. Shows
- * what will be ridden, or why a file couldn't be used.
+ * Open a workout: a planned one from intervals.icu, file dialog,
+ * drag-and-drop, or the built-in sample. Shows what will be ridden, or why
+ * a file couldn't be used.
  */
 export function WorkoutPanel({
   loaded,
@@ -48,6 +52,18 @@ export function WorkoutPanel({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  // The planned workout picked last, and the FTP it was last converted with.
+  const [planned, setPlanned] = useState<PlannedWorkout | null>(null);
+  const convertedFtp = useRef<number | null>(null);
+  const loadedEventId = loaded?.workout.source?.intervalsEventId;
+
+  // A planned workout keeps its watts: convert it again when FTP changes.
+  useEffect(() => {
+    if (!planned || planned.eventId !== loadedEventId || convertedFtp.current === ftp) return;
+    convertedFtp.current = ftp;
+    const result = plannedWorkoutToWorkout(planned, ftp);
+    if (result.ok) onLoaded(result);
+  }, [ftp, planned, loadedEventId, onLoaded]);
 
   function accept(result: WorkoutLoad) {
     if (result.ok) {
@@ -57,6 +73,12 @@ export function WorkoutPanel({
       // Keep whatever was open before; just say why this one didn't load.
       setError(result.error);
     }
+  }
+
+  function pick(workout: PlannedWorkout) {
+    setPlanned(workout);
+    convertedFtp.current = ftp;
+    accept(plannedWorkoutToWorkout(workout, ftp));
   }
 
   async function openDialog() {
@@ -93,6 +115,7 @@ export function WorkoutPanel({
       onDrop={(e) => void onDrop(e)}
     >
       <h2>Workout</h2>
+      <PlannedWorkouts selectedEventId={loadedEventId} onPick={pick} />
       <div className="row">
         <button onClick={() => void openDialog()}>Open .zwo…</button>
         <span className="muted">or drop a .zwo file here</span>

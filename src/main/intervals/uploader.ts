@@ -7,6 +7,8 @@ export type UploadState = 'pending' | 'uploading' | 'uploaded' | 'failed';
 export interface RideUpload {
   path: string;
   fileName: string;
+  /** The intervals.icu planned workout this ride was for (#48). */
+  pairedEventId?: number;
   state: UploadState;
   attempts: number;
   /** Activity ids once uploaded. */
@@ -90,11 +92,19 @@ export class Uploader {
   }
 
   /** A ride file was saved: upload it (unless it already has been). */
-  enqueue(path: string, fileName: string): void {
+  enqueue(path: string, fileName: string, pairedEventId?: number): void {
     const existing = this.find(path);
     if (existing && existing.state !== 'failed') return;
     if (existing) this.reset(existing);
-    else this.uploads.push({ path, fileName, state: 'pending', attempts: 0 });
+    else {
+      this.uploads.push({
+        path,
+        fileName,
+        ...(pairedEventId !== undefined ? { pairedEventId } : {}),
+        state: 'pending',
+        attempts: 0,
+      });
+    }
     this.changed(this.find(path)!);
     this.schedule();
   }
@@ -208,7 +218,12 @@ export class Uploader {
         // The file is gone (deleted or moved): nothing to retry with.
         throw Object.assign(new Error('The ride file is no longer there'), { permanent: true });
       }
-      const result = await this.options.client.uploadFit(apiKey, bytes, upload.fileName);
+      const result = await this.options.client.uploadFit(
+        apiKey,
+        bytes,
+        upload.fileName,
+        upload.pairedEventId,
+      );
       upload.state = 'uploaded';
       upload.activityIds = result.activityIds;
       upload.duplicate = !result.created;
@@ -269,6 +284,7 @@ function isRideUpload(value: unknown): value is RideUpload {
     typeof u.path === 'string' &&
     typeof u.fileName === 'string' &&
     typeof u.attempts === 'number' &&
+    (u.pairedEventId === undefined || Number.isInteger(u.pairedEventId)) &&
     (u.state === 'pending' ||
       u.state === 'uploading' ||
       u.state === 'uploaded' ||

@@ -76,8 +76,22 @@ describe('RideFiles', () => {
     ['not FIT', new Uint8Array(16), { workoutName: 'T', startMs: START }, 'not a FIT file'],
     ['no name', FIT, { startMs: START }, 'needs a workout name'],
     ['no start', FIT, { workoutName: 'T', startMs: 'now' }, 'needs a start time'],
+    [
+      'a bad planned workout id',
+      FIT,
+      { workoutName: 'T', startMs: START, pairedEventId: 'abc' },
+      'invalid planned workout id',
+    ],
   ])('rejects %s', async (_, bytes, info, message) => {
     await expect(files().rides.save(bytes, info)).rejects.toThrow(message);
+  });
+
+  it('passes on the planned workout a ride was for', async () => {
+    const { rides } = files();
+    const saved = await rides.save(FIT, { workoutName: 'T', startMs: START, pairedEventId: 42 });
+    expect(saved.pairedEventId).toBe(42);
+    const plain = await rides.save(FIT, { workoutName: 'T', startMs: START });
+    expect(plain).not.toHaveProperty('pairedEventId');
   });
 
   it('exports a copy of a ride it saved to the chosen place', async () => {

@@ -24,6 +24,8 @@ interface Ride {
   erg: ErgController;
   /** Records the ride for the .fit file (#37). */
   recorder: RideRecorder;
+  /** The intervals.icu planned workout being ridden: the upload is paired with it (#48). */
+  pairedEventId?: number;
   /** Set once saving has begun, so a ride is saved exactly once. */
   saving?: Promise<void>;
 }
@@ -137,6 +139,7 @@ function finishAndSave(ride: Ride, onStatus: (status: RideSaveStatus) => void): 
       const file = await window.api.rides.save(bytes, {
         workoutName: recording.workoutName,
         startMs: recording.startMs,
+        ...(ride.pairedEventId !== undefined ? { pairedEventId: ride.pairedEventId } : {}),
       });
       onStatus({ status: 'saved', file });
     } catch (e) {
@@ -236,6 +239,8 @@ export function useRide(
       const erg = new ErgController({ player, trainer, ftp, heartRate: heartRateErg });
       const recorder = new RideRecorder(workout.name);
       const next: Ride = { id: nextRideId++, trainer, player, erg, recorder };
+      const eventId = workout.source?.intervalsEventId;
+      if (eventId !== undefined) next.pairedEventId = eventId;
       setRide(next);
       player.start();
       record(next, liveRef.current);

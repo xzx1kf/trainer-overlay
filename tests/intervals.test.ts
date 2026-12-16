@@ -62,6 +62,24 @@ describe('IntervalsClient', () => {
     expect(new Uint8Array(await file.arrayBuffer())).toEqual(bytes);
   });
 
+  it('pairs an upload with the planned workout it was ridden from', async () => {
+    const { api, calls } = client(() => json(201, { activities: [{ id: 'i9002' }] }));
+    await api.uploadFit(KEY, new Uint8Array(1), 'r.fit', 151101053);
+    expect(calls[0]!.url).toBe(
+      'https://intervals.icu/api/v1/athlete/0/activities?device_name=Trainer+Overlay&paired_event_id=151101053',
+    );
+  });
+
+  it('lists planned workouts between two dates with resolved targets', async () => {
+    const reply = [{ id: 1, category: 'WORKOUT' }];
+    const { api, calls } = client(() => json(200, reply));
+    expect(await api.listPlannedEvents(KEY, '2026-12-16', '2026-12-22')).toEqual(reply);
+    expect(calls[0]!.url).toBe(
+      'https://intervals.icu/api/v1/athlete/0/events?oldest=2026-12-16&newest=2026-12-22&category=WORKOUT&resolve=true',
+    );
+    expect(calls[0]!.init.method).toBe('GET');
+  });
+
   it('reports a duplicate upload (200) as not created', async () => {
     const { api } = client(() => json(200, { activities: [{ id: 'i9001' }] }));
     expect(await api.uploadFit(KEY, new Uint8Array(1), 'r.fit')).toEqual({
@@ -211,7 +229,8 @@ describe('Uploader', () => {
     );
     uploader.enqueue('C:/rides/a.fit', 'a.fit');
     await uploader.whenIdle();
-    expect(uploadFit).toHaveBeenCalledWith(KEY, new Uint8Array([1]), 'a.fit');
+    // Not ridden from a planned workout: no pairing.
+    expect(uploadFit).toHaveBeenCalledWith(KEY, new Uint8Array([1]), 'a.fit', undefined);
     expect(changes.map((c) => c.state)).toEqual(['pending', 'uploading', 'uploaded']);
     expect(uploader.status('C:/rides/a.fit')).toMatchObject({
       state: 'uploaded',
@@ -219,6 +238,22 @@ describe('Uploader', () => {
       duplicate: false,
       attempts: 1,
     });
+  });
+
+  it('uploads a ride paired with its planned workout, also after a restart', async () => {
+    const { uploadFit, make } = setup(() => Promise.reject(new IntervalsError('network', 'down')));
+    const first = make();
+    first.enqueue('C:/rides/a.fit', 'a.fit', 151101053);
+    await first.whenIdle();
+    expect(uploadFit).toHaveBeenLastCalledWith(KEY, new Uint8Array([1]), 'a.fit', 151101053);
+    first.dispose();
+    // The queue file keeps the pairing for the next run.
+    const second = make();
+    await second.load();
+    await second.whenIdle();
+    expect(uploadFit).toHaveBeenCalledTimes(2);
+    expect(uploadFit).toHaveBeenLastCalledWith(KEY, new Uint8Array([1]), 'a.fit', 151101053);
+    second.dispose();
   });
 
   it('never uploads the same ride twice', async () => {

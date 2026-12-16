@@ -74,7 +74,11 @@ export class RideFiles {
         throw error;
       }
       this.saved.add(path);
-      return { path, fileName };
+      return {
+        path,
+        fileName,
+        ...(checked.pairedEventId !== undefined ? { pairedEventId: checked.pairedEventId } : {}),
+      };
     }
     throw new Error('Could not find a free file name');
   }
@@ -101,10 +105,14 @@ export class RideFiles {
 
 function checkInfo(info: unknown): RideFileInfo {
   const i = (typeof info === 'object' && info !== null ? info : {}) as Record<string, unknown>;
-  const { workoutName, startMs } = i;
+  const { workoutName, startMs, pairedEventId } = i;
   if (typeof workoutName !== 'string') throw new Error('Ride info needs a workout name');
   if (typeof startMs !== 'number' || !Number.isFinite(startMs)) {
     throw new Error('Ride info needs a start time');
   }
-  return { workoutName, startMs };
+  if (pairedEventId === undefined) return { workoutName, startMs };
+  if (!Number.isInteger(pairedEventId) || (pairedEventId as number) <= 0) {
+    throw new Error('Ride info has an invalid planned workout id');
+  }
+  return { workoutName, startMs, pairedEventId: pairedEventId as number };
 }

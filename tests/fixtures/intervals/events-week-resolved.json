@@ -1,0 +1,1709 @@
+[
+  {
+    "id": 151101053,
+    "start_date_local": "2026-12-16T00:00:00",
+    "icu_training_load": 69,
+    "icu_atl": 68.77116,
+    "icu_ctl": 62.308327,
+    "type": "Ride",
+    "carbs_used": null,
+    "ss_p_max": 0.0,
+    "ss_w_prime": 0.0,
+    "ss_cp": 77.80383,
+    "calendar_id": 1,
+    "uid": "00000000-0000-0000-0000-000000000001",
+    "athlete_id": "i000000",
+    "category": "WORKOUT",
+    "end_date_local": "2026-12-17T00:00:00",
+    "name": "Norwegian Sub-T 6x5m",
+    "description": "Warmup\n- 15m ramp 50-75%\n\n6x\n- 5m 260w\n- 90s 50%\n\nCooldown\n- 15m ramp 70-45%\n\nNorwegian Sub-T. Target ~260 W (about 91% of a 285 W FTP), power first. HR ceiling ~138 bpm: ease power if it goes higher. Power should stay flat across reps; finish feeling 2 more reps would be comfortable. Cadence 90-95 rpm.",
+    "indoor": null,
+    "color": null,
+    "moving_time": 4140,
+    "icu_ftp": null,
+    "w_prime": null,
+    "p_max": null,
+    "atl_days": null,
+    "ctl_days": null,
+    "updated": "2026-12-14T12:10:48.869+00:00",
+    "not_on_fitness_chart": false,
+    "show_as_note": false,
+    "show_on_ctl_line": false,
+    "for_week": false,
+    "target": null,
+    "joules": 848070,
+    "joules_above_ftp": null,
+    "workout_doc": {
+      "duration": 4140,
+      "distance": 0.0,
+      "ftp": 286,
+      "lthr": 147,
+      "target": "POWER",
+      "steps": [
+        {
+          "duration": 900,
+          "warmup": true,
+          "ramp": true,
+          "power": {
+            "start": 50,
+            "end": 75,
+            "units": "%ftp"
+          },
+          "_power": {
+            "value": 178.5,
+            "start": 143.0,
+            "end": 214.0
+          }
+        },
+        {
+          "text": "6x",
+          "duration": 2340,
+          "distance": 0.0,
+          "reps": 6,
+          "steps": [
+            {
+              "duration": 300,
+              "power": {
+                "value": 260,
+                "units": "w"
+              },
+              "_power": {
+                "value": 260.0,
+                "start": 253.0,
+                "end": 267.0
+              }
+            },
+            {
+              "duration": 90,
+              "power": {
+                "value": 50,
+                "units": "%ftp"
+              },
+              "_power": {
+                "value": 143.0,
+                "start": 139.0,
+                "end": 147.0
+              }
+            }
+          ]
+        },
+        {
+          "duration": 900,
+          "cooldown": true,
+          "ramp": true,
+          "power": {
+            "start": 70,
+            "end": 45,
+            "units": "%ftp"
+          },
+          "_power": {
+            "value": 164.0,
+            "start": 200.0,
+            "end": 128.0
+          }
+        }
+      ],
+      "zoneTimes": [
+        {
+          "id": "Z1",
+          "max": 55,
+          "name": "Z1",
+          "secs": 1081,
+          "zone": 1,
+          "color": "#009e80",
+          "maxWatts": 157,
+          "minWatts": 1,
+          "percentRange": "0% - 55%"
+        },
+        {
+          "id": "Z2",
+          "max": 75,
+          "name": "Z2",
+          "secs": 1259,
+          "zone": 2,
+          "color": "#009e00",
+          "maxWatts": 214,
+          "minWatts": 158,
+          "percentRange": "56% - 75%"
+        },
+        {
+          "id": "Z3",
+          "max": 90,
+          "name": "Z3",
+          "secs": 0,
+          "zone": 3,
+          "color": "#ffcb0e",
+          "maxWatts": 257,
+          "minWatts": 215,
+          "percentRange": "76% - 90%"
+        },
+        {
+          "id": "Z4",
+          "max": 105,
+          "name": "Z4",
+          "secs": 1800,
+          "zone": 4,
+          "color": "#ff7f0e",
+          "maxWatts": 300,
+          "minWatts": 258,
+          "percentRange": "91% - 105%"
+        },
+        {
+          "id": "Z5",
+          "max": 120,
+          "name": "Z5",
+          "secs": 0,
+          "zone": 5,
+          "color": "#dd0447",
+          "maxWatts": 343,
+          "minWatts": 301,
+          "percentRange": "106% - 120%"
+        },
+        {
+          "id": "Z6",
+          "max": 150,
+          "name": "Z6",
+          "secs": 0,
+          "zone": 6,
+          "color": "#6633cc",
+          "maxWatts": 429,
+          "minWatts": 344,
+          "percentRange": "121% - 150%"
+        },
+        {
+          "id": "Z7",
+          "max": 999,
+          "name": "Z7",
+          "secs": 0,
+          "zone": 7,
+          "color": "#504861",
+          "maxWatts": 9999,
+          "minWatts": 430,
+          "percentRange": "151% +"
+        },
+        {
+          "id": "SS",
+          "gap": true,
+          "max": 97,
+          "min": 84,
+          "name": "Sweet Spot",
+          "secs": 1800,
+          "zone": 8,
+          "color": "#ffa00e",
+          "maxWatts": 277,
+          "minWatts": 240,
+          "percentRange": "84% - 97%"
+        }
+      ],
+      "options": {},
+      "locales": []
+    },
+    "push_errors": null,
+    "athlete_cannot_edit": false,
+    "hide_from_athlete": false,
+    "structure_read_only": false,
+    "created_by_id": "i000000",
+    "shared_event_id": null,
+    "entered": false,
+    "carbs_per_hour": null,
+    "sub_type": null,
+    "distance": 0.0,
+    "tags": null,
+    "attachments": null,
+    "oauth_client_id": null,
+    "external_id": null,
+    "load_target": null,
+    "time_target": null,
+    "distance_target": null,
+    "training_availability": "NORMAL",
+    "max_training_time": null,
+    "can_train_sports": null,
+    "plan_athlete_id": null,
+    "plan_folder_id": null,
+    "plan_workout_id": null,
+    "plan_applied": "2026-12-14T12:10:48.809+00:00",
+    "icu_intensity": 77.45966,
+    "strain_score": 77.80383,
+    "plan_name": null,
+    "paired_activity_id": null
+  },
+  {
+    "id": 151101054,
+    "start_date_local": "2026-12-17T00:00:00",
+    "icu_training_load": 55,
+    "icu_atl": 75.19148,
+    "icu_ctl": 63.59513,
+    "type": "Swim",
+    "carbs_used": null,
+    "ss_p_max": null,
+    "ss_w_prime": null,
+    "ss_cp": null,
+    "calendar_id": 1,
+    "uid": "00000000-0000-0000-0000-000000000002",
+    "athlete_id": "i000000",
+    "category": "WORKOUT",
+    "end_date_local": "2026-12-18T00:00:00",
+    "name": "SMI4",
+    "description": "-250 mtr Z1 Pace\n-15s rest intensity=rest\n\n-500 mtr Z2 Pace\n-15s rest intensity=rest\n\n10x\n-100 mtr Z4 Pace\n-15s rest intensity=rest\n\n-150mtr Z1 Pace\n-15s rest intensity=rest\n\n7x \n-50 mtr Z6 Pace\n-20s rest intensity=rest\n\n-500 mtr Z2 Pace\n-15s rest intensity=rest\n\n-250 mtr Z1 Pace",
+    "indoor": null,
+    "color": null,
+    "moving_time": 3566,
+    "icu_ftp": null,
+    "w_prime": null,
+    "p_max": null,
+    "atl_days": null,
+    "ctl_days": null,
+    "updated": "2026-11-02T13:43:19.242+00:00",
+    "not_on_fitness_chart": false,
+    "show_as_note": false,
+    "show_on_ctl_line": false,
+    "for_week": false,
+    "target": null,
+    "joules": null,
+    "joules_above_ftp": null,
+    "workout_doc": {
+      "duration": 3566,
+      "distance": 3000.0,
+      "lthr": 154,
+      "threshold_pace": 1.0989012,
+      "pace_units": "SECS_100M",
+      "target": "PACE",
+      "steps": [
+        {
+          "duration": 333,
+          "distance": 250.0,
+          "pace": {
+            "value": 1,
+            "units": "pace_zone"
+          },
+          "_pace": {
+            "start": 0.6681318879127502,
+            "end": 0.8351648449897766
+          }
+        },
+        {
+          "duration": 15,
+          "intensity": "rest"
+        },
+        {
+          "duration": 558,
+          "distance": 500.0,
+          "pace": {
+            "value": 2,
+            "units": "pace_zone"
+          },
+          "_pace": {
+            "start": 0.8351648449897766,
+            "end": 0.9560440182685852
+          }
+        },
+        {
+          "duration": 15,
+          "intensity": "rest"
+        },
+        {
+          "text": "10x",
+          "duration": 1090,
+          "distance": 1000.0,
+          "reps": 10,
+          "steps": [
+            {
+              "duration": 94,
+              "distance": 100.0,
+              "pace": {
+                "value": 4,
+                "units": "pace_zone"
+              },
+              "_pace": {
+                "start": 1.0219780206680298,
+                "end": 1.0989011526107788
+              }
+            },
+            {
+              "duration": 15,
+              "intensity": "rest"
+            }
+          ]
+        },
+        {
+          "duration": 200,
+          "distance": 150.0,
+          "pace": {
+            "value": 1,
+            "units": "pace_zone"
+          },
+          "_pace": {
+            "start": 0.6681318879127502,
+            "end": 0.8351648449897766
+          }
+        },
+        {
+          "duration": 15,
+          "intensity": "rest"
+        },
+        {
+          "text": "7x ",
+          "duration": 434,
+          "distance": 350.0,
+          "reps": 7,
+          "steps": [
+            {
+              "duration": 42,
+              "distance": 50.0,
+              "pace": {
+                "value": 6,
+                "units": "pace_zone"
+              },
+              "_pace": {
+                "start": 1.1208791732788086,
+                "end": 1.263736367225647
+              }
+            },
+            {
+              "duration": 20,
+              "intensity": "rest"
+            }
+          ]
+        },
+        {
+          "duration": 558,
+          "distance": 500.0,
+          "pace": {
+            "value": 2,
+            "units": "pace_zone"
+          },
+          "_pace": {
+            "start": 0.8351648449897766,
+            "end": 0.9560440182685852
+          }
+        },
+        {
+          "duration": 15,
+          "intensity": "rest"
+        },
+        {
+          "duration": 333,
+          "distance": 250.0,
+          "pace": {
+            "value": 1,
+            "units": "pace_zone"
+          },
+          "_pace": {
+            "start": 0.6681318879127502,
+            "end": 0.8351648449897766
+          }
+        }
+      ],
+      "zoneTimes": [
+        {
+          "id": "Z1",
+          "secs": 866
+        },
+        {
+          "id": "Z2",
+          "secs": 1116
+        },
+        {
+          "id": "Z3",
+          "secs": 0
+        },
+        {
+          "id": "Z4",
+          "secs": 940
+        },
+        {
+          "id": "Z5",
+          "secs": 0
+        },
+        {
+          "id": "Z6",
+          "secs": 294
+        },
+        {
+          "id": "Z7",
+          "secs": 0
+        }
+      ],
+      "options": {},
+      "locales": []
+    },
+    "push_errors": null,
+    "athlete_cannot_edit": false,
+    "hide_from_athlete": false,
+    "structure_read_only": false,
+    "created_by_id": "i000000",
+    "shared_event_id": null,
+    "entered": false,
+    "carbs_per_hour": null,
+    "sub_type": null,
+    "distance": 3000.0,
+    "tags": null,
+    "attachments": null,
+    "oauth_client_id": null,
+    "external_id": null,
+    "load_target": null,
+    "time_target": null,
+    "distance_target": null,
+    "training_availability": "NORMAL",
+    "max_training_time": null,
+    "can_train_sports": null,
+    "plan_athlete_id": null,
+    "plan_folder_id": null,
+    "plan_workout_id": null,
+    "plan_applied": null,
+    "icu_intensity": 74.514694,
+    "strain_score": null,
+    "plan_name": null,
+    "paired_activity_id": null
+  },
+  {
+    "id": 151101055,
+    "start_date_local": "2026-12-17T00:00:00",
+    "icu_training_load": 62,
+    "icu_atl": 75.19148,
+    "icu_ctl": 63.59513,
+    "type": "Run",
+    "carbs_used": null,
+    "ss_p_max": null,
+    "ss_w_prime": null,
+    "ss_cp": null,
+    "calendar_id": 1,
+    "uid": "00000000-0000-0000-0000-000000000003",
+    "athlete_id": "i000000",
+    "category": "WORKOUT",
+    "end_date_local": "2026-12-18T00:00:00",
+    "name": "LT1 Test - steady HR 135",
+    "description": "Warmup\n- 10m Z1 Pace\n\n- 50m 88% LTHR\n\nCooldown\n- 5m Z1 Pace\n\nFlat route. Hold heart rate steady at about 135 bpm and let the pace drift. Afterwards check Decoupling in Intervals: under 5% means LT1 is at or above about 135.",
+    "indoor": null,
+    "color": null,
+    "moving_time": 3900,
+    "icu_ftp": null,
+    "w_prime": null,
+    "p_max": null,
+    "atl_days": null,
+    "ctl_days": null,
+    "updated": "2026-12-09T09:57:24.522+00:00",
+    "not_on_fitness_chart": false,
+    "show_as_note": false,
+    "show_on_ctl_line": false,
+    "for_week": false,
+    "target": null,
+    "joules": null,
+    "joules_above_ftp": null,
+    "workout_doc": {
+      "duration": 3900,
+      "distance": 2491.0713,
+      "ftp": 314,
+      "lthr": 154,
+      "threshold_pace": 3.9682539,
+      "pace_units": "MINS_KM",
+      "target": "PACE",
+      "steps": [
+        {
+          "duration": 600,
+          "warmup": true,
+          "pace": {
+            "value": 1,
+            "units": "pace_zone"
+          },
+          "_pace": {
+            "start": 2.460317373275757,
+            "end": 3.075396776199341
+          },
+          "_distance": 1660.7142
+        },
+        {
+          "duration": 3000,
+          "hr": {
+            "value": 88,
+            "units": "%lthr"
+          },
+          "_hr": {
+            "value": 135.0,
+            "start": 132.0,
+            "end": 138.0
+          }
+        },
+        {
+          "duration": 300,
+          "cooldown": true,
+          "pace": {
+            "value": 1,
+            "units": "pace_zone"
+          },
+          "_pace": {
+            "start": 2.460317373275757,
+            "end": 3.075396776199341
+          },
+          "_distance": 830.3571
+        }
+      ],
+      "zoneTimes": [
+        {
+          "id": "Z1",
+          "secs": 900
+        },
+        {
+          "id": "Z2",
+          "secs": 3000
+        },
+        {
+          "id": "Z3",
+          "secs": 0
+        },
+        {
+          "id": "Z4",
+          "secs": 0
+        },
+        {
+          "id": "Z5",
+          "secs": 0
+        },
+        {
+          "id": "Z6",
+          "secs": 0
+        },
+        {
+          "id": "Z7",
+          "secs": 0
+        }
+      ],
+      "options": {},
+      "locales": []
+    },
+    "push_errors": null,
+    "athlete_cannot_edit": false,
+    "hide_from_athlete": false,
+    "structure_read_only": false,
+    "created_by_id": "i000000",
+    "shared_event_id": null,
+    "entered": false,
+    "carbs_per_hour": null,
+    "sub_type": null,
+    "distance": 2491.0713,
+    "tags": null,
+    "attachments": null,
+    "oauth_client_id": null,
+    "external_id": null,
+    "load_target": null,
+    "time_target": null,
+    "distance_target": null,
+    "training_availability": "NORMAL",
+    "max_training_time": null,
+    "can_train_sports": null,
+    "plan_athlete_id": null,
+    "plan_folder_id": null,
+    "plan_workout_id": null,
+    "plan_applied": "2026-12-09T09:57:24.462+00:00",
+    "icu_intensity": 75.651024,
+    "strain_score": null,
+    "plan_name": null,
+    "paired_activity_id": null
+  },
+  {
+    "id": 151101057,
+    "start_date_local": "2026-12-18T00:00:00",
+    "icu_training_load": 66,
+    "icu_atl": 73.967896,
+    "icu_ctl": 63.651714,
+    "type": "Ride",
+    "carbs_used": null,
+    "ss_p_max": 0.0,
+    "ss_w_prime": 0.0,
+    "ss_cp": 74.55382,
+    "calendar_id": 1,
+    "uid": "00000000-0000-0000-0000-000000000004",
+    "athlete_id": "i000000",
+    "category": "WORKOUT",
+    "end_date_local": "2026-12-19T00:00:00",
+    "name": "Norwegian Sub-T 3x10m",
+    "description": "Warmup\n- 15m ramp 50-75%\n\n3x\n- 10m 255w\n- 2m 50%\n\nCooldown\n- 15m ramp 70-45%\n\nNorwegian Sub-T. Target ~255 W (about 89% of a 285 W FTP), power first. HR ceiling ~135 bpm: ease power if it goes higher. Power should stay flat across reps; finish feeling another rep would be comfortable. Cadence 90-95 rpm.",
+    "indoor": null,
+    "color": null,
+    "moving_time": 3960,
+    "icu_ftp": null,
+    "w_prime": null,
+    "p_max": null,
+    "atl_days": null,
+    "ctl_days": null,
+    "updated": "2026-12-14T12:10:48.925+00:00",
+    "not_on_fitness_chart": false,
+    "show_as_note": false,
+    "show_on_ctl_line": false,
+    "for_week": false,
+    "target": null,
+    "joules": 800730,
+    "joules_above_ftp": null,
+    "workout_doc": {
+      "duration": 3960,
+      "distance": 0.0,
+      "ftp": 286,
+      "lthr": 147,
+      "target": "POWER",
+      "steps": [
+        {
+          "duration": 900,
+          "warmup": true,
+          "ramp": true,
+          "power": {
+            "start": 50,
+            "end": 75,
+            "units": "%ftp"
+          },
+          "_power": {
+            "value": 178.5,
+            "start": 143.0,
+            "end": 214.0
+          }
+        },
+        {
+          "text": "3x",
+          "duration": 2160,
+          "distance": 0.0,
+          "reps": 3,
+          "steps": [
+            {
+              "duration": 600,
+              "power": {
+                "value": 255,
+                "units": "w"
+              },
+              "_power": {
+                "value": 255.0,
+                "start": 248.0,
+                "end": 262.0
+              }
+            },
+            {
+              "duration": 120,
+              "power": {
+                "value": 50,
+                "units": "%ftp"
+              },
+              "_power": {
+                "value": 143.0,
+                "start": 139.0,
+                "end": 147.0
+              }
+            }
+          ]
+        },
+        {
+          "duration": 900,
+          "cooldown": true,
+          "ramp": true,
+          "power": {
+            "start": 70,
+            "end": 45,
+            "units": "%ftp"
+          },
+          "_power": {
+            "value": 164.0,
+            "start": 200.0,
+            "end": 128.0
+          }
+        }
+      ],
+      "zoneTimes": [
+        {
+          "id": "Z1",
+          "max": 55,
+          "name": "Z1",
+          "secs": 901,
+          "zone": 1,
+          "color": "#009e80",
+          "maxWatts": 157,
+          "minWatts": 1,
+          "percentRange": "0% - 55%"
+        },
+        {
+          "id": "Z2",
+          "max": 75,
+          "name": "Z2",
+          "secs": 1259,
+          "zone": 2,
+          "color": "#009e00",
+          "maxWatts": 214,
+          "minWatts": 158,
+          "percentRange": "56% - 75%"
+        },
+        {
+          "id": "Z3",
+          "max": 90,
+          "name": "Z3",
+          "secs": 1800,
+          "zone": 3,
+          "color": "#ffcb0e",
+          "maxWatts": 257,
+          "minWatts": 215,
+          "percentRange": "76% - 90%"
+        },
+        {
+          "id": "Z4",
+          "max": 105,
+          "name": "Z4",
+          "secs": 0,
+          "zone": 4,
+          "color": "#ff7f0e",
+          "maxWatts": 300,
+          "minWatts": 258,
+          "percentRange": "91% - 105%"
+        },
+        {
+          "id": "Z5",
+          "max": 120,
+          "name": "Z5",
+          "secs": 0,
+          "zone": 5,
+          "color": "#dd0447",
+          "maxWatts": 343,
+          "minWatts": 301,
+          "percentRange": "106% - 120%"
+        },
+        {
+          "id": "Z6",
+          "max": 150,
+          "name": "Z6",
+          "secs": 0,
+          "zone": 6,
+          "color": "#6633cc",
+          "maxWatts": 429,
+          "minWatts": 344,
+          "percentRange": "121% - 150%"
+        },
+        {
+          "id": "Z7",
+          "max": 999,
+          "name": "Z7",
+          "secs": 0,
+          "zone": 7,
+          "color": "#504861",
+          "maxWatts": 9999,
+          "minWatts": 430,
+          "percentRange": "151% +"
+        },
+        {
+          "id": "SS",
+          "gap": true,
+          "max": 97,
+          "min": 84,
+          "name": "Sweet Spot",
+          "secs": 1800,
+          "zone": 8,
+          "color": "#ffa00e",
+          "maxWatts": 277,
+          "minWatts": 240,
+          "percentRange": "84% - 97%"
+        }
+      ],
+      "options": {},
+      "locales": []
+    },
+    "push_errors": null,
+    "athlete_cannot_edit": false,
+    "hide_from_athlete": false,
+    "structure_read_only": false,
+    "created_by_id": "i000000",
+    "shared_event_id": null,
+    "entered": false,
+    "carbs_per_hour": null,
+    "sub_type": null,
+    "distance": 0.0,
+    "tags": null,
+    "attachments": null,
+    "oauth_client_id": null,
+    "external_id": null,
+    "load_target": null,
+    "time_target": null,
+    "distance_target": null,
+    "training_availability": "NORMAL",
+    "max_training_time": null,
+    "can_train_sports": null,
+    "plan_athlete_id": null,
+    "plan_folder_id": null,
+    "plan_workout_id": null,
+    "plan_applied": "2026-12-14T12:10:48.809+00:00",
+    "icu_intensity": 77.45966,
+    "strain_score": 74.55382,
+    "plan_name": null,
+    "paired_activity_id": null
+  },
+  {
+    "id": 151101058,
+    "start_date_local": "2026-12-19T00:00:00",
+    "icu_training_load": 36,
+    "icu_atl": 68.91353,
+    "icu_ctl": 63.001118,
+    "type": "Run",
+    "carbs_used": null,
+    "ss_p_max": null,
+    "ss_w_prime": null,
+    "ss_cp": null,
+    "calendar_id": 1,
+    "uid": "00000000-0000-0000-0000-000000000005",
+    "athlete_id": "i000000",
+    "category": "WORKOUT",
+    "end_date_local": "2026-12-20T00:00:00",
+    "name": "Easy",
+    "description": "- 45m Z1 Pace",
+    "indoor": null,
+    "color": null,
+    "moving_time": 2700,
+    "icu_ftp": null,
+    "w_prime": null,
+    "p_max": null,
+    "atl_days": null,
+    "ctl_days": null,
+    "updated": "2026-11-02T13:43:19.465+00:00",
+    "not_on_fitness_chart": false,
+    "show_as_note": false,
+    "show_on_ctl_line": false,
+    "for_week": false,
+    "target": null,
+    "joules": null,
+    "joules_above_ftp": null,
+    "workout_doc": {
+      "duration": 2700,
+      "distance": 7473.2144,
+      "ftp": 314,
+      "lthr": 154,
+      "threshold_pace": 3.9682539,
+      "pace_units": "MINS_KM",
+      "target": "PACE",
+      "steps": [
+        {
+          "duration": 2700,
+          "pace": {
+            "value": 1,
+            "units": "pace_zone"
+          },
+          "_pace": {
+            "start": 2.460317373275757,
+            "end": 3.075396776199341
+          },
+          "_distance": 7473.214
+        }
+      ],
+      "zoneTimes": [
+        {
+          "id": "Z1",
+          "secs": 2700
+        },
+        {
+          "id": "Z2",
+          "secs": 0
+        },
+        {
+          "id": "Z3",
+          "secs": 0
+        },
+        {
+          "id": "Z4",
+          "secs": 0
+        },
+        {
+          "id": "Z5",
+          "secs": 0
+        },
+        {
+          "id": "Z6",
+          "secs": 0
+        },
+        {
+          "id": "Z7",
+          "secs": 0
+        }
+      ],
+      "options": {},
+      "locales": []
+    },
+    "push_errors": null,
+    "athlete_cannot_edit": false,
+    "hide_from_athlete": false,
+    "structure_read_only": false,
+    "created_by_id": "i000000",
+    "shared_event_id": null,
+    "entered": false,
+    "carbs_per_hour": null,
+    "sub_type": null,
+    "distance": 7473.2144,
+    "tags": null,
+    "attachments": null,
+    "oauth_client_id": null,
+    "external_id": null,
+    "load_target": null,
+    "time_target": null,
+    "distance_target": null,
+    "training_availability": "NORMAL",
+    "max_training_time": null,
+    "can_train_sports": null,
+    "plan_athlete_id": null,
+    "plan_folder_id": null,
+    "plan_workout_id": null,
+    "plan_applied": null,
+    "icu_intensity": 69.282036,
+    "strain_score": null,
+    "plan_name": null,
+    "paired_activity_id": null
+  },
+  {
+    "id": 151101059,
+    "start_date_local": "2026-12-20T00:00:00",
+    "icu_training_load": 56,
+    "icu_atl": 67.19445,
+    "icu_ctl": 62.83639,
+    "type": "Ride",
+    "carbs_used": null,
+    "ss_p_max": 0.0,
+    "ss_w_prime": 0.0,
+    "ss_cp": 78.83742,
+    "calendar_id": 1,
+    "uid": "00000000-0000-0000-0000-000000000006",
+    "athlete_id": "i000000",
+    "category": "WORKOUT",
+    "end_date_local": "2026-12-21T00:00:00",
+    "name": "Long",
+    "description": "-80m Z2",
+    "indoor": null,
+    "color": null,
+    "moving_time": 4800,
+    "icu_ftp": null,
+    "w_prime": null,
+    "p_max": null,
+    "atl_days": null,
+    "ctl_days": null,
+    "updated": "2026-11-02T13:43:19.530+00:00",
+    "not_on_fitness_chart": false,
+    "show_as_note": false,
+    "show_on_ctl_line": false,
+    "for_week": false,
+    "target": null,
+    "joules": 938400,
+    "joules_above_ftp": null,
+    "workout_doc": {
+      "duration": 4800,
+      "distance": 0.0,
+      "ftp": 286,
+      "lthr": 147,
+      "target": "POWER",
+      "steps": [
+        {
+          "duration": 4800,
+          "power": {
+            "value": 2,
+            "units": "power_zone"
+          },
+          "_power": {
+            "start": 158.0,
+            "end": 214.0
+          }
+        }
+      ],
+      "zoneTimes": [
+        {
+          "id": "Z1",
+          "max": 55,
+          "name": "Z1",
+          "secs": 0,
+          "zone": 1,
+          "color": "#009e80",
+          "maxWatts": 157,
+          "minWatts": 1,
+          "percentRange": "0% - 55%"
+        },
+        {
+          "id": "Z2",
+          "max": 75,
+          "name": "Z2",
+          "secs": 4800,
+          "zone": 2,
+          "color": "#009e00",
+          "maxWatts": 214,
+          "minWatts": 158,
+          "percentRange": "56% - 75%"
+        },
+        {
+          "id": "Z3",
+          "max": 90,
+          "name": "Z3",
+          "secs": 0,
+          "zone": 3,
+          "color": "#ffcb0e",
+          "maxWatts": 257,
+          "minWatts": 215,
+          "percentRange": "76% - 90%"
+        },
+        {
+          "id": "Z4",
+          "max": 105,
+          "name": "Z4",
+          "secs": 0,
+          "zone": 4,
+          "color": "#ff7f0e",
+          "maxWatts": 300,
+          "minWatts": 258,
+          "percentRange": "91% - 105%"
+        },
+        {
+          "id": "Z5",
+          "max": 120,
+          "name": "Z5",
+          "secs": 0,
+          "zone": 5,
+          "color": "#dd0447",
+          "maxWatts": 343,
+          "minWatts": 301,
+          "percentRange": "106% - 120%"
+        },
+        {
+          "id": "Z6",
+          "max": 150,
+          "name": "Z6",
+          "secs": 0,
+          "zone": 6,
+          "color": "#6633cc",
+          "maxWatts": 429,
+          "minWatts": 344,
+          "percentRange": "121% - 150%"
+        },
+        {
+          "id": "Z7",
+          "max": 999,
+          "name": "Z7",
+          "secs": 0,
+          "zone": 7,
+          "color": "#504861",
+          "maxWatts": 9999,
+          "minWatts": 430,
+          "percentRange": "151% +"
+        },
+        {
+          "id": "SS",
+          "gap": true,
+          "max": 97,
+          "min": 84,
+          "name": "Sweet Spot",
+          "secs": 0,
+          "zone": 8,
+          "color": "#ffa00e",
+          "maxWatts": 277,
+          "minWatts": 240,
+          "percentRange": "84% - 97%"
+        }
+      ],
+      "options": {},
+      "locales": []
+    },
+    "push_errors": null,
+    "athlete_cannot_edit": false,
+    "hide_from_athlete": false,
+    "structure_read_only": false,
+    "created_by_id": "i000000",
+    "shared_event_id": null,
+    "entered": false,
+    "carbs_per_hour": null,
+    "sub_type": null,
+    "distance": 0.0,
+    "tags": null,
+    "attachments": null,
+    "oauth_client_id": null,
+    "external_id": null,
+    "load_target": null,
+    "time_target": null,
+    "distance_target": null,
+    "training_availability": "NORMAL",
+    "max_training_time": null,
+    "can_train_sports": null,
+    "plan_athlete_id": null,
+    "plan_folder_id": null,
+    "plan_workout_id": null,
+    "plan_applied": null,
+    "icu_intensity": 64.8074,
+    "strain_score": 78.83742,
+    "plan_name": null,
+    "paired_activity_id": null
+  },
+  {
+    "id": 151101112,
+    "start_date_local": "2026-12-21T00:00:00",
+    "icu_training_load": 71,
+    "icu_atl": 67.70105,
+    "icu_ctl": 63.02847,
+    "type": "Ride",
+    "carbs_used": null,
+    "ss_p_max": 0.0,
+    "ss_w_prime": 0.0,
+    "ss_cp": 79.60592,
+    "calendar_id": 1,
+    "uid": "00000000-0000-0000-0000-000000000007",
+    "athlete_id": "i000000",
+    "category": "WORKOUT",
+    "end_date_local": "2026-12-22T00:00:00",
+    "name": "Norwegian Sub-T 10x3m",
+    "description": "Warmup\n- 15m ramp 50-75%\n\n10x\n- 3m 265w\n- 1m 50%\n\nCooldown\n- 15m ramp 70-45%\n\nNorwegian Sub-T. Target ~265 W, power first. HR ceiling: peaks no higher than 140 bpm in the later reps. Power should stay flat across reps; finish feeling 2 more reps would be comfortable. Cadence 90-95 rpm.",
+    "indoor": null,
+    "color": null,
+    "moving_time": 4200,
+    "icu_ftp": null,
+    "w_prime": null,
+    "p_max": null,
+    "atl_days": null,
+    "ctl_days": null,
+    "updated": "2026-12-16T05:46:12.044+00:00",
+    "not_on_fitness_chart": false,
+    "show_as_note": false,
+    "show_on_ctl_line": false,
+    "for_week": false,
+    "target": null,
+    "joules": 871050,
+    "joules_above_ftp": null,
+    "workout_doc": {
+      "duration": 4200,
+      "distance": 0.0,
+      "ftp": 286,
+      "lthr": 147,
+      "target": "POWER",
+      "steps": [
+        {
+          "duration": 900,
+          "warmup": true,
+          "ramp": true,
+          "power": {
+            "start": 50,
+            "end": 75,
+            "units": "%ftp"
+          },
+          "_power": {
+            "value": 178.5,
+            "start": 143.0,
+            "end": 214.0
+          }
+        },
+        {
+          "text": "10x",
+          "duration": 2400,
+          "distance": 0.0,
+          "reps": 10,
+          "steps": [
+            {
+              "duration": 180,
+              "power": {
+                "value": 265,
+                "units": "w"
+              },
+              "_power": {
+                "value": 265.0,
+                "start": 258.0,
+                "end": 272.0
+              }
+            },
+            {
+              "duration": 60,
+              "power": {
+                "value": 50,
+                "units": "%ftp"
+              },
+              "_power": {
+                "value": 143.0,
+                "start": 139.0,
+                "end": 147.0
+              }
+            }
+          ]
+        },
+        {
+          "duration": 900,
+          "cooldown": true,
+          "ramp": true,
+          "power": {
+            "start": 70,
+            "end": 45,
+            "units": "%ftp"
+          },
+          "_power": {
+            "value": 164.0,
+            "start": 200.0,
+            "end": 128.0
+          }
+        }
+      ],
+      "zoneTimes": [
+        {
+          "id": "Z1",
+          "max": 55,
+          "name": "Z1",
+          "secs": 1141,
+          "zone": 1,
+          "color": "#009e80",
+          "maxWatts": 157,
+          "minWatts": 1,
+          "percentRange": "0% - 55%"
+        },
+        {
+          "id": "Z2",
+          "max": 75,
+          "name": "Z2",
+          "secs": 1259,
+          "zone": 2,
+          "color": "#009e00",
+          "maxWatts": 214,
+          "minWatts": 158,
+          "percentRange": "56% - 75%"
+        },
+        {
+          "id": "Z3",
+          "max": 90,
+          "name": "Z3",
+          "secs": 0,
+          "zone": 3,
+          "color": "#ffcb0e",
+          "maxWatts": 257,
+          "minWatts": 215,
+          "percentRange": "76% - 90%"
+        },
+        {
+          "id": "Z4",
+          "max": 105,
+          "name": "Z4",
+          "secs": 1800,
+          "zone": 4,
+          "color": "#ff7f0e",
+          "maxWatts": 300,
+          "minWatts": 258,
+          "percentRange": "91% - 105%"
+        },
+        {
+          "id": "Z5",
+          "max": 120,
+          "name": "Z5",
+          "secs": 0,
+          "zone": 5,
+          "color": "#dd0447",
+          "maxWatts": 343,
+          "minWatts": 301,
+          "percentRange": "106% - 120%"
+        },
+        {
+          "id": "Z6",
+          "max": 150,
+          "name": "Z6",
+          "secs": 0,
+          "zone": 6,
+          "color": "#6633cc",
+          "maxWatts": 429,
+          "minWatts": 344,
+          "percentRange": "121% - 150%"
+        },
+        {
+          "id": "Z7",
+          "max": 999,
+          "name": "Z7",
+          "secs": 0,
+          "zone": 7,
+          "color": "#504861",
+          "maxWatts": 9999,
+          "minWatts": 430,
+          "percentRange": "151% +"
+        },
+        {
+          "id": "SS",
+          "gap": true,
+          "max": 97,
+          "min": 84,
+          "name": "Sweet Spot",
+          "secs": 1800,
+          "zone": 8,
+          "color": "#ffa00e",
+          "maxWatts": 277,
+          "minWatts": 240,
+          "percentRange": "84% - 97%"
+        }
+      ],
+      "options": {},
+      "locales": []
+    },
+    "push_errors": null,
+    "athlete_cannot_edit": false,
+    "hide_from_athlete": false,
+    "structure_read_only": false,
+    "created_by_id": "i000000",
+    "shared_event_id": null,
+    "entered": false,
+    "carbs_per_hour": null,
+    "sub_type": null,
+    "distance": 0.0,
+    "tags": null,
+    "attachments": null,
+    "oauth_client_id": null,
+    "external_id": null,
+    "load_target": null,
+    "time_target": null,
+    "distance_target": null,
+    "training_availability": "NORMAL",
+    "max_training_time": null,
+    "can_train_sports": null,
+    "plan_athlete_id": null,
+    "plan_folder_id": null,
+    "plan_workout_id": null,
+    "plan_applied": "2026-12-16T05:46:11.965+00:00",
+    "icu_intensity": 78.01099,
+    "strain_score": 79.60592,
+    "plan_name": null,
+    "paired_activity_id": null
+  },
+  {
+    "id": 151101114,
+    "start_date_local": "2026-12-22T00:00:00",
+    "icu_training_load": 50,
+    "icu_atl": 71.86763,
+    "icu_ctl": 63.874817,
+    "type": "Swim",
+    "carbs_used": null,
+    "ss_p_max": null,
+    "ss_w_prime": null,
+    "ss_cp": null,
+    "calendar_id": 1,
+    "uid": "00000000-0000-0000-0000-000000000008",
+    "athlete_id": "i000000",
+    "category": "WORKOUT",
+    "end_date_local": "2026-12-23T00:00:00",
+    "name": "Morning Swim",
+    "description": "-250mtr Z1 Pace \n-30s Rest\n\n5x\n-100mtr Z4 Pace\n-10s Rest\n\n-60s Rest\n\n5x\n-100mtr Z4 Pace\n-10s Rest\n\n-60s Rest\n\n5x\n-100mtr Z4 Pace\n-10s Rest\n\n-60s Rest\n\n5x\n-100mtr Z4 Pace\n-10s Rest\n\n-250mtr Z1 Pace \n-30s Rest",
+    "indoor": null,
+    "color": null,
+    "moving_time": 2986,
+    "icu_ftp": null,
+    "w_prime": null,
+    "p_max": null,
+    "atl_days": null,
+    "ctl_days": null,
+    "updated": "2026-11-02T13:43:27.802+00:00",
+    "not_on_fitness_chart": false,
+    "show_as_note": false,
+    "show_on_ctl_line": false,
+    "for_week": false,
+    "target": null,
+    "joules": null,
+    "joules_above_ftp": null,
+    "workout_doc": {
+      "duration": 2986,
+      "distance": 2500.0,
+      "lthr": 154,
+      "threshold_pace": 1.0989012,
+      "pace_units": "SECS_100M",
+      "target": "PACE",
+      "steps": [
+        {
+          "duration": 333,
+          "distance": 250.0,
+          "pace": {
+            "value": 1,
+            "units": "pace_zone"
+          },
+          "_pace": {
+            "start": 0.6681318879127502,
+            "end": 0.8351648449897766
+          }
+        },
+        {
+          "duration": 30
+        },
+        {
+          "text": "5x",
+          "duration": 520,
+          "distance": 500.0,
+          "reps": 5,
+          "steps": [
+            {
+              "duration": 94,
+              "distance": 100.0,
+              "pace": {
+                "value": 4,
+                "units": "pace_zone"
+              },
+              "_pace": {
+                "start": 1.0219780206680298,
+                "end": 1.0989011526107788
+              }
+            },
+            {
+              "duration": 10
+            }
+          ]
+        },
+        {
+          "duration": 60
+        },
+        {
+          "text": "5x",
+          "duration": 520,
+          "distance": 500.0,
+          "reps": 5,
+          "steps": [
+            {
+              "duration": 94,
+              "distance": 100.0,
+              "pace": {
+                "value": 4,
+                "units": "pace_zone"
+              },
+              "_pace": {
+                "start": 1.0219780206680298,
+                "end": 1.0989011526107788
+              }
+            },
+            {
+              "duration": 10
+            }
+          ]
+        },
+        {
+          "duration": 60
+        },
+        {
+          "text": "5x",
+          "duration": 520,
+          "distance": 500.0,
+          "reps": 5,
+          "steps": [
+            {
+              "duration": 94,
+              "distance": 100.0,
+              "pace": {
+                "value": 4,
+                "units": "pace_zone"
+              },
+              "_pace": {
+                "start": 1.0219780206680298,
+                "end": 1.0989011526107788
+              }
+            },
+            {
+              "duration": 10
+            }
+          ]
+        },
+        {
+          "duration": 60
+        },
+        {
+          "text": "5x",
+          "duration": 520,
+          "distance": 500.0,
+          "reps": 5,
+          "steps": [
+            {
+              "duration": 94,
+              "distance": 100.0,
+              "pace": {
+                "value": 4,
+                "units": "pace_zone"
+              },
+              "_pace": {
+                "start": 1.0219780206680298,
+                "end": 1.0989011526107788
+              }
+            },
+            {
+              "duration": 10
+            }
+          ]
+        },
+        {
+          "duration": 333,
+          "distance": 250.0,
+          "pace": {
+            "value": 1,
+            "units": "pace_zone"
+          },
+          "_pace": {
+            "start": 0.6681318879127502,
+            "end": 0.8351648449897766
+          }
+        },
+        {
+          "duration": 30
+        }
+      ],
+      "zoneTimes": [
+        {
+          "id": "Z1",
+          "secs": 666
+        },
+        {
+          "id": "Z2",
+          "secs": 0
+        },
+        {
+          "id": "Z3",
+          "secs": 0
+        },
+        {
+          "id": "Z4",
+          "secs": 1880
+        },
+        {
+          "id": "Z5",
+          "secs": 0
+        },
+        {
+          "id": "Z6",
+          "secs": 0
+        },
+        {
+          "id": "Z7",
+          "secs": 0
+        }
+      ],
+      "options": {},
+      "locales": []
+    },
+    "push_errors": null,
+    "athlete_cannot_edit": false,
+    "hide_from_athlete": false,
+    "structure_read_only": false,
+    "created_by_id": "i000000",
+    "shared_event_id": null,
+    "entered": false,
+    "carbs_per_hour": null,
+    "sub_type": null,
+    "distance": 2500.0,
+    "tags": null,
+    "attachments": null,
+    "oauth_client_id": null,
+    "external_id": null,
+    "load_target": null,
+    "time_target": null,
+    "distance_target": null,
+    "training_availability": "NORMAL",
+    "max_training_time": null,
+    "can_train_sports": null,
+    "plan_athlete_id": null,
+    "plan_folder_id": null,
+    "plan_workout_id": null,
+    "plan_applied": null,
+    "icu_intensity": 77.641045,
+    "strain_score": null,
+    "plan_name": null,
+    "paired_activity_id": null
+  },
+  {
+    "id": 169523872,
+    "start_date_local": "2026-12-22T00:00:00",
+    "icu_training_load": 49,
+    "icu_atl": 71.86763,
+    "icu_ctl": 63.874817,
+    "type": "Run",
+    "carbs_used": null,
+    "ss_p_max": null,
+    "ss_w_prime": null,
+    "ss_cp": null,
+    "calendar_id": 1,
+    "uid": "00000000-0000-0000-0000-000000000009",
+    "athlete_id": "i000000",
+    "category": "WORKOUT",
+    "end_date_local": "2026-12-23T00:00:00",
+    "name": "Easy",
+    "description": "- 60m Z1 Pace\n\nEasy, conversational. Replaces the easy ride.",
+    "indoor": null,
+    "color": null,
+    "moving_time": 3600,
+    "icu_ftp": null,
+    "w_prime": null,
+    "p_max": null,
+    "atl_days": null,
+    "ctl_days": null,
+    "updated": "2026-12-16T05:47:49.079+00:00",
+    "not_on_fitness_chart": false,
+    "show_as_note": false,
+    "show_on_ctl_line": false,
+    "for_week": false,
+    "target": null,
+    "joules": null,
+    "joules_above_ftp": null,
+    "workout_doc": {
+      "description": "- 60m Z1 Pace",
+      "duration": 3600,
+      "distance": 9964.285,
+      "ftp": 314,
+      "lthr": 154,
+      "threshold_pace": 3.9682539,
+      "pace_units": "MINS_KM",
+      "target": "PACE",
+      "steps": [
+        {
+          "duration": 3600,
+          "pace": {
+            "value": 1,
+            "units": "pace_zone"
+          },
+          "_pace": {
+            "start": 2.460317373275757,
+            "end": 3.075396776199341
+          },
+          "_distance": 9964.285
+        }
+      ],
+      "zoneTimes": [
+        {
+          "id": "Z1",
+          "secs": 3600
+        },
+        {
+          "id": "Z2",
+          "secs": 0
+        },
+        {
+          "id": "Z3",
+          "secs": 0
+        },
+        {
+          "id": "Z4",
+          "secs": 0
+        },
+        {
+          "id": "Z5",
+          "secs": 0
+        },
+        {
+          "id": "Z6",
+          "secs": 0
+        },
+        {
+          "id": "Z7",
+          "secs": 0
+        }
+      ],
+      "options": {},
+      "locales": []
+    },
+    "push_errors": null,
+    "athlete_cannot_edit": false,
+    "hide_from_athlete": false,
+    "structure_read_only": false,
+    "created_by_id": "i000000",
+    "shared_event_id": null,
+    "entered": false,
+    "carbs_per_hour": null,
+    "sub_type": null,
+    "distance": 9964.285,
+    "tags": null,
+    "attachments": null,
+    "oauth_client_id": 1100,
+    "external_id": "redacted-8",
+    "load_target": null,
+    "time_target": null,
+    "distance_target": null,
+    "training_availability": "NORMAL",
+    "max_training_time": null,
+    "can_train_sports": null,
+    "plan_athlete_id": null,
+    "plan_folder_id": null,
+    "plan_workout_id": null,
+    "plan_applied": "2026-12-16T05:47:49.020+00:00",
+    "icu_intensity": 70.0,
+    "strain_score": null,
+    "plan_name": null,
+    "paired_activity_id": null
+  }
+]

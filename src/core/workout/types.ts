@@ -56,4 +56,9 @@ export interface Workout {
   name: string;
   description?: string;
   steps: Step[];
+  /** Where it came from, when that matters after loading. */
+  source?: {
+    /** A planned workout on intervals.icu: the ride is uploaded paired with it (#48). */
+    intervalsEventId: number;
+  };
 }

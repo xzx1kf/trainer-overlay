@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isOverlayLayout,
   isOverlayPanel,
+  keepOnScreen,
   OVERLAY_PANEL_SPECS,
+  overlayLayouts,
+  overlayPanelSize,
   placeOverlay,
+  swapLayoutBounds,
   validateOverlayBounds,
   validateOverlayOpacity,
 } from './geometry';
@@ -110,6 +115,116 @@ describe('validateOverlayBounds', () => {
 
   it.each([null, 42, { x: 0, y: 0, width: '300', height: 120 }])('rejects %j', (b) => {
     expect(validateOverlayBounds(b, 'metrics').ok).toBe(false);
+  });
+});
+
+describe('layouts (#57)', () => {
+  it('offers vertical for the metrics only', () => {
+    expect(overlayLayouts('metrics')).toEqual(['horizontal', 'vertical']);
+    expect(overlayLayouts('graph')).toEqual(['horizontal']);
+    expect(isOverlayLayout('vertical')).toBe(true);
+    expect(isOverlayLayout('auto')).toBe(false);
+  });
+
+  it('gives each layout its own sizes; horizontal for a layout the panel lacks', () => {
+    expect(overlayPanelSize('metrics', 'horizontal')).toEqual({
+      minWidth: 200,
+      minHeight: 90,
+      defaultWidth: 300,
+      defaultHeight: 110,
+    });
+    const vertical = overlayPanelSize('metrics', 'vertical');
+    expect(vertical.minWidth).toBeLessThan(vertical.minHeight);
+    expect(vertical.defaultWidth).toBeLessThan(vertical.defaultHeight);
+    expect(overlayPanelSize('graph', 'vertical')).toEqual(overlayPanelSize('graph', 'horizontal'));
+  });
+
+  it("checks bounds against the layout's minimum", () => {
+    const column = { x: 0, y: 0, width: 110, height: 260 };
+    expect(validateOverlayBounds(column, 'metrics', 'vertical')).toEqual({
+      ok: true,
+      value: column,
+    });
+    expect(validateOverlayBounds(column, 'metrics').ok).toBe(false);
+    expect(validateOverlayBounds({ ...column, width: 109 }, 'metrics', 'vertical')).toEqual({
+      ok: false,
+      error: 'Metrics overlay (vertical) must be at least 110×260 px',
+    });
+  });
+
+  it('places a first-time vertical metrics panel bottom-right at the vertical size', () => {
+    const v = overlayPanelSize('metrics', 'vertical');
+    expect(placeOverlay('metrics', null, [primary], primary, 'vertical')).toEqual({
+      x: 1920 - v.defaultWidth - 24,
+      y: 1040 - v.defaultHeight - 24,
+      width: v.defaultWidth,
+      height: v.defaultHeight,
+    });
+  });
+});
+
+describe('swapLayoutBounds', () => {
+  it('swaps width and height and keeps the top-left corner', () => {
+    expect(
+      swapLayoutBounds({ x: 40, y: 50, width: 300, height: 120 }, 'metrics', 'vertical'),
+    ).toEqual({ x: 40, y: 50, width: 120, height: 300 });
+    expect(
+      swapLayoutBounds({ x: 40, y: 50, width: 120, height: 300 }, 'metrics', 'horizontal'),
+    ).toEqual({ x: 40, y: 50, width: 300, height: 120 });
+  });
+
+  it('grows to the new layout minimum', () => {
+    expect(swapLayoutBounds({ x: 0, y: 0, width: 200, height: 90 }, 'metrics', 'vertical')).toEqual(
+      {
+        x: 0,
+        y: 0,
+        width: 110,
+        height: 260,
+      },
+    );
+    expect(
+      swapLayoutBounds({ x: 0, y: 0, width: 110, height: 150 }, 'metrics', 'horizontal'),
+    ).toEqual({ x: 0, y: 0, width: 200, height: 110 });
+  });
+});
+
+describe('keepOnScreen', () => {
+  it('leaves a rect that is already inside alone', () => {
+    const r = { x: 100, y: 100, width: 140, height: 340 };
+    expect(keepOnScreen(r, [primary])).toEqual(r);
+  });
+
+  it('pulls a swapped window in a bottom corner back up', () => {
+    // The default metrics strip (bottom-right), swapped to a column: off the bottom.
+    const swapped = { x: 1596, y: 906, width: 110, height: 300 };
+    expect(keepOnScreen(swapped, [primary])).toEqual({ x: 1596, y: 740, width: 110, height: 300 });
+  });
+
+  it('pulls a window back in from the right edge', () => {
+    expect(keepOnScreen({ x: 1850, y: 10, width: 300, height: 110 }, [primary])).toEqual({
+      x: 1620,
+      y: 10,
+      width: 300,
+      height: 110,
+    });
+  });
+
+  it('keeps the window on the display it is mostly on', () => {
+    const r = { x: -200, y: 900, width: 300, height: 140 }; // mostly on the left display
+    expect(keepOnScreen(r, [primary, left])).toEqual({ x: -300, y: 844, width: 300, height: 140 });
+  });
+
+  it('shrinks a window taller than the work area', () => {
+    expect(keepOnScreen({ x: 0, y: 0, width: 140, height: 1200 }, [primary])).toEqual({
+      x: 0,
+      y: 0,
+      width: 140,
+      height: 1040,
+    });
+  });
+
+  it('gives null when the window is on no display', () => {
+    expect(keepOnScreen({ x: 5000, y: 0, width: 100, height: 100 }, [primary, left])).toBeNull();
   });
 });
 

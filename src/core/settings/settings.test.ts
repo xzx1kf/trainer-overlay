@@ -195,6 +195,87 @@ describe('overlay settings', () => {
     expect(!result.ok && Object.keys(result.errors)).toEqual([field]);
   });
 
+  it('switches the metrics layout, swapping width and height and keeping the corner', () => {
+    const strip = { x: 1500, y: 900, width: 300, height: 110 };
+    const placed = {
+      ...current,
+      overlays: { ...current.overlays, metrics: { ...current.overlays.metrics, bounds: strip } },
+    };
+    const vertical = applySettingsPatch(placed, { overlays: { metrics: { layout: 'vertical' } } });
+    expect(vertical.ok && vertical.settings.overlays.metrics).toEqual({
+      ...current.overlays.metrics,
+      layout: 'vertical',
+      bounds: { x: 1500, y: 900, width: 110, height: 300 },
+    });
+    // And back again.
+    const back = vertical.ok
+      ? applySettingsPatch(vertical.settings, { overlays: { metrics: { layout: 'horizontal' } } })
+      : vertical;
+    expect(back.ok && back.settings.overlays.metrics.bounds).toEqual(strip);
+  });
+
+  it('grows swapped bounds to the new layout minimum', () => {
+    // 200×90 (horizontal minimum) swaps to 90×200, under the vertical 110×260.
+    const tiny = { x: 0, y: 0, width: 200, height: 90 };
+    const placed = {
+      ...current,
+      overlays: { ...current.overlays, metrics: { ...current.overlays.metrics, bounds: tiny } },
+    };
+    const result = applySettingsPatch(placed, { overlays: { metrics: { layout: 'vertical' } } });
+    expect(result.ok && result.settings.overlays.metrics.bounds).toEqual({
+      x: 0,
+      y: 0,
+      width: 110,
+      height: 260,
+    });
+  });
+
+  it('leaves default placement alone and does not swap when the layout is unchanged', () => {
+    const vertical = applySettingsPatch(current, { overlays: { metrics: { layout: 'vertical' } } });
+    expect(vertical.ok && vertical.settings.overlays.metrics.bounds).toBeNull();
+    const bounds = { x: 0, y: 0, width: 300, height: 110 };
+    const placed = {
+      ...current,
+      overlays: { ...current.overlays, metrics: { ...current.overlays.metrics, bounds } },
+    };
+    const same = applySettingsPatch(placed, { overlays: { metrics: { layout: 'horizontal' } } });
+    expect(same.ok && same.settings.overlays.metrics.bounds).toEqual(bounds);
+  });
+
+  it('checks bounds in the same patch against the new layout', () => {
+    const column = { x: 0, y: 0, width: 120, height: 400 };
+    const ok = applySettingsPatch(current, {
+      overlays: { metrics: { bounds: column, layout: 'vertical' } },
+    });
+    expect(ok.ok && ok.settings.overlays.metrics).toMatchObject({
+      layout: 'vertical',
+      bounds: column,
+    });
+    expect(
+      applySettingsPatch(current, {
+        overlays: { metrics: { layout: 'vertical', bounds: { ...column, height: 200 } } },
+      }),
+    ).toEqual({
+      ok: false,
+      errors: {
+        'overlays.metrics.bounds': 'Metrics overlay (vertical) must be at least 110×260 px',
+      },
+    });
+  });
+
+  it('offers vertical for the metrics only', () => {
+    expect(applySettingsPatch(current, { overlays: { graph: { layout: 'vertical' } } })).toEqual({
+      ok: false,
+      errors: { 'overlays.graph.layout': 'overlays.graph.layout must be one of horizontal' },
+    });
+    expect(applySettingsPatch(current, { overlays: { metrics: { layout: 'tall' } } })).toEqual({
+      ok: false,
+      errors: {
+        'overlays.metrics.layout': 'overlays.metrics.layout must be one of horizontal, vertical',
+      },
+    });
+  });
+
   it('rejects the old single-overlay fields', () => {
     expect(applySettingsPatch(current, { overlayOpacity: 0.5 }).ok).toBe(false);
   });
@@ -210,7 +291,12 @@ describe('overlay settings from disk', () => {
     };
     expect(parseStoredSettings(v1).overlays).toEqual({
       graph: DEFAULT_SETTINGS.overlays.graph,
-      metrics: { enabled: true, opacity: 0.6, bounds: { x: 981, y: 64, width: 475, height: 205 } },
+      metrics: {
+        enabled: true,
+        opacity: 0.6,
+        bounds: { x: 981, y: 64, width: 475, height: 205 },
+        layout: 'horizontal',
+      },
     });
   });
 
@@ -222,9 +308,41 @@ describe('overlay settings from disk', () => {
       },
     });
     expect(parsed.overlays).toEqual({
-      graph: { enabled: false, opacity: 0.85, bounds: null },
-      metrics: { enabled: true, opacity: 0.5, bounds: { x: 0, y: 0, width: 300, height: 120 } },
+      graph: { enabled: false, opacity: 0.85, bounds: null, layout: 'horizontal' },
+      metrics: {
+        enabled: true,
+        opacity: 0.5,
+        bounds: { x: 0, y: 0, width: 300, height: 120 },
+        layout: 'horizontal',
+      },
     });
+  });
+
+  it('defaults the layout to horizontal for files saved before #57', () => {
+    const stored = { enabled: true, opacity: 0.7, bounds: { x: 5, y: 6, width: 300, height: 110 } };
+    const parsed = parseStoredSettings({ overlays: { graph: stored, metrics: stored } });
+    expect(parsed.overlays.metrics).toEqual({ ...stored, layout: 'horizontal' });
+    expect(parsed.overlays.graph).toEqual({ ...stored, layout: 'horizontal' });
+  });
+
+  it('keeps a stored vertical metrics layout, checking bounds against its minimum', () => {
+    const column = { x: 0, y: 100, width: 140, height: 400 };
+    const parsed = parseStoredSettings({
+      overlays: { metrics: { layout: 'vertical', bounds: column } },
+    });
+    expect(parsed.overlays.metrics.layout).toBe('vertical');
+    expect(parsed.overlays.metrics.bounds).toEqual(column);
+    // 140 px wide would be too narrow for horizontal: only valid because vertical.
+    const asHorizontal = parseStoredSettings({ overlays: { metrics: { bounds: column } } });
+    expect(asHorizontal.overlays.metrics.bounds).toBeNull();
+  });
+
+  it('drops a layout the panel does not offer', () => {
+    const parsed = parseStoredSettings({
+      overlays: { graph: { layout: 'vertical' }, metrics: { layout: 'diagonal' } },
+    });
+    expect(parsed.overlays.graph.layout).toBe('horizontal');
+    expect(parsed.overlays.metrics.layout).toBe('horizontal');
   });
 
   it('defaults a missing panel', () => {
@@ -420,11 +538,13 @@ describe('parseStoredSettings', () => {
           enabled: false,
           opacity: 0.7,
           bounds: { x: 100, y: 900, width: 600, height: 100 },
+          layout: 'horizontal',
         },
         metrics: {
           enabled: true,
           opacity: 0.6,
-          bounds: { x: -1500, y: 40, width: 400, height: 150 },
+          bounds: { x: -1500, y: 40, width: 140, height: 400 },
+          layout: 'vertical',
         },
       },
       overlayTheme: 'bold',

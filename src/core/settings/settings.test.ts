@@ -417,8 +417,27 @@ describe('heart rate range', () => {
       hrErgMinFtp: 0.4,
       hrErgMaxFtp: 0.85,
       intervalsAutoUpload: true,
+      minimizeOnRideStart: true,
     });
     expect(parseStoredSettings({ restingHr: 60 })).toMatchObject({ restingHr: 50, maxHr: 180 });
+  });
+});
+
+describe('minimizeOnRideStart', () => {
+  it('defaults to on and accepts a boolean', () => {
+    expect(DEFAULT_SETTINGS.minimizeOnRideStart).toBe(true);
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { minimizeOnRideStart: false })).toEqual({
+      ok: true,
+      settings: { ...DEFAULT_SETTINGS, minimizeOnRideStart: false },
+    });
+  });
+
+  it('rejects anything else and fills it in for older files', () => {
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { minimizeOnRideStart: 'yes' }).ok).toBe(false);
+    expect(parseStoredSettings({ ftp: 250 }).minimizeOnRideStart).toBe(true);
+    expect(parseStoredSettings({ ftp: 250, minimizeOnRideStart: 1 }).minimizeOnRideStart).toBe(
+      true,
+    );
   });
 });
 
@@ -555,6 +574,7 @@ describe('parseStoredSettings', () => {
       hrErgMinFtp: 0.5,
       hrErgMaxFtp: 0.9,
       intervalsAutoUpload: false,
+      minimizeOnRideStart: false,
     };
     expect(parseStoredSettings(stored)).toEqual(stored);
   });
@@ -574,6 +594,7 @@ describe('parseStoredSettings', () => {
       hrErgMinFtp: 0.4,
       hrErgMaxFtp: 0.85,
       intervalsAutoUpload: true,
+      minimizeOnRideStart: true,
     });
   });
 
@@ -598,6 +619,7 @@ describe('parseStoredSettings', () => {
       hrErgMinFtp: 0.4,
       hrErgMaxFtp: 0.85,
       intervalsAutoUpload: true,
+      minimizeOnRideStart: true,
     });
   });
 
@@ -627,6 +649,7 @@ describe('parseStoredSettings', () => {
       hrErgMinFtp: 0.4,
       hrErgMaxFtp: 0.85,
       intervalsAutoUpload: true,
+      minimizeOnRideStart: true,
     });
   });
 });

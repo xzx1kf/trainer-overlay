@@ -85,6 +85,8 @@ const api: TrainerOverlayApi = {
   ride: {
     sendCommand: (command) => ipcRenderer.send(IpcChannel.sendRideCommand, command),
     onCommand: (listener) => subscribe<RideCommand>(IpcChannel.rideCommand, listener),
+    publishStatus: (status) => ipcRenderer.send(IpcChannel.rideStatus, status),
+    onEnd: (listener) => subscribe<undefined>(IpcChannel.endRide, () => listener()),
   },
   rides: {
     save: (bytes, info) =>

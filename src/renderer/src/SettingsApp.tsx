@@ -95,15 +95,29 @@ function SectionContent({ section, settings }: { section: Section; settings: Set
     case 'intervals':
       return <IntervalsPanel autoUpload={settings.intervalsAutoUpload} />;
     case 'rides':
-      return <RidesSection />;
+      return <RidesSection minimizeOnRideStart={settings.minimizeOnRideStart} />;
   }
 }
 
-function RidesSection() {
+function RidesSection({ minimizeOnRideStart }: { minimizeOnRideStart: boolean }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <>
       <h1>Rides</h1>
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={minimizeOnRideStart}
+          onChange={(e) =>
+            void window.api.settings.update({ minimizeOnRideStart: e.target.checked })
+          }
+        />
+        Minimise the main window when a ride starts
+      </label>
+      <p className="muted">
+        It comes back when the ride ends. During the ride, the tray icon's menu can pause, end the
+        ride or hide the overlays.
+      </p>
       <p className="muted">
         Each ride is saved as a .fit file. To export a copy, use Export after the ride in the main
         window.

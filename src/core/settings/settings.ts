@@ -70,6 +70,8 @@ export interface Settings {
   hrErgMaxFtp: number;
   /** Upload each saved ride to intervals.icu (when an API key is set). */
   intervalsAutoUpload: boolean;
+  /** Minimise the main window when a ride starts; restore it when the ride ends (#64). */
+  minimizeOnRideStart: boolean;
 }
 
 export const POWER_AVERAGE_OPTIONS = [0, 3] as const;
@@ -126,6 +128,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hrErgMinFtp: 0.4,
   hrErgMaxFtp: 0.85,
   intervalsAutoUpload: true,
+  minimizeOnRideStart: true,
 };
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -251,6 +254,10 @@ export function applySettingsPatch(current: Settings, patch: unknown): SettingsU
       case 'intervalsAutoUpload':
         if (typeof value === 'boolean') next.intervalsAutoUpload = value;
         else errors[key] = 'intervalsAutoUpload must be true or false';
+        break;
+      case 'minimizeOnRideStart':
+        if (typeof value === 'boolean') next.minimizeOnRideStart = value;
+        else errors[key] = 'minimizeOnRideStart must be true or false';
         break;
       case 'restingHr': {
         const result = validateHeartRate(value, 'Resting heart rate');
@@ -462,5 +469,9 @@ export function parseStoredSettings(raw: unknown): Settings {
       typeof stored['intervalsAutoUpload'] === 'boolean'
         ? stored['intervalsAutoUpload']
         : DEFAULT_SETTINGS.intervalsAutoUpload,
+    minimizeOnRideStart:
+      typeof stored['minimizeOnRideStart'] === 'boolean'
+        ? stored['minimizeOnRideStart']
+        : DEFAULT_SETTINGS.minimizeOnRideStart,
   };
 }

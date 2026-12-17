@@ -214,6 +214,8 @@ export class Overlays {
   };
   /** Latest live data, replayed to an overlay when its page (re)loads. */
   private lastFrame: OverlayFrame | null = null;
+  /** Panels hidden from the tray, to bring back with showAgain(). */
+  private hiddenForNow: OverlayPanel[] = [];
 
   constructor(private readonly options: OverlaysOptions) {
     const make = (panel: OverlayPanel) =>
@@ -259,8 +261,35 @@ export class Overlays {
     this.notify();
   }
 
+  /** At least one overlay window is showing. */
+  get anyVisible(): boolean {
+    return OVERLAY_PANELS.some((panel) => this.windows[panel].visible);
+  }
+
+  /**
+   * Hide the overlays for now (tray menu), without changing which panels are
+   * switched on for rides: unlike setVisible, nothing is saved.
+   */
+  hideForNow(): void {
+    this.hiddenForNow = OVERLAY_PANELS.filter((panel) => this.windows[panel].visible);
+    for (const panel of this.hiddenForNow) this.windows[panel].hide();
+    this.notify();
+  }
+
+  /** Bring back what hideForNow() hid, or else the panels switched on for rides. */
+  showAgain(): void {
+    if (this.hiddenForNow.length === 0) {
+      this.showForRide();
+      return;
+    }
+    for (const panel of this.hiddenForNow) this.windows[panel].show();
+    this.hiddenForNow = [];
+    this.notify();
+  }
+
   /** A ride started: show the panels the rider has switched on. */
   showForRide(): void {
+    this.hiddenForNow = [];
     const { overlays } = this.options.getSettings();
     for (const panel of OVERLAY_PANELS) if (overlays[panel].enabled) this.windows[panel].show();
     this.notify();

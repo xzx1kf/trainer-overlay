@@ -48,6 +48,10 @@ export const IpcChannel = {
   openWorkoutFile: 'workout:open',
   /** Overlay -> main: a ride control was clicked. */
   sendRideCommand: 'ride:send-command',
+  /** Main window -> main: the ride's state changed (minimise/restore, tray menu). */
+  rideStatus: 'ride:status',
+  /** Main -> main window: end the ride (from the tray menu). */
+  endRide: 'ride:end',
   /** Main -> main window: run a ride control (from the overlay or a global shortcut). */
   rideCommand: 'ride:command',
   /** Renderer -> main: save a finished ride's .fit file to the rides folder. */
@@ -87,6 +91,14 @@ export type RideCommand = (typeof RIDE_COMMANDS)[number];
 
 export function isRideCommand(value: unknown): value is RideCommand {
   return (RIDE_COMMANDS as readonly unknown[]).includes(value);
+}
+
+/** Where the main window's ride is: none open, running, paused, or finished (not yet closed). */
+export const RIDE_STATUSES = ['none', 'running', 'paused', 'finished'] as const;
+export type RideStatus = (typeof RIDE_STATUSES)[number];
+
+export function isRideStatus(value: unknown): value is RideStatus {
+  return (RIDE_STATUSES as readonly unknown[]).includes(value);
 }
 
 /** Largest workout file we read: real .zwo files are a few kB. */
@@ -202,6 +214,10 @@ export interface RideApi {
   sendCommand(command: RideCommand): void;
   /** Main window: ride controls from the overlay or global shortcuts. Returns an unsubscribe function. */
   onCommand(listener: (command: RideCommand) => void): () => void;
+  /** Main window: tell main where the ride is (each time it changes). */
+  publishStatus(status: RideStatus): void;
+  /** Main window: end the ride, asked from the tray menu. Returns an unsubscribe function. */
+  onEnd(listener: () => void): () => void;
 }
 
 export interface RideFileInfo {

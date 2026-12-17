@@ -4,6 +4,7 @@ import { app, BrowserWindow, dialog, globalShortcut, ipcMain, safeStorage, shell
 import {
   IpcChannel,
   isRideCommand,
+  isRideStatus,
   MAX_WORKOUT_FILE_BYTES,
   RIDE_COMMANDS,
   type AppInfo,
@@ -19,6 +20,7 @@ import { IntervalsService } from './intervals/service';
 import { RideFiles } from './ride-files';
 import { SettingsStore } from './settings-store';
 import { SettingsWindow } from './settings-window';
+import { RideTray } from './tray';
 
 const PRELOAD = join(import.meta.dirname, '../preload/index.cjs');
 
@@ -37,6 +39,8 @@ const RIDE_SHORTCUTS: Record<RideCommand, string> = {
 
 /** The main window: owns the trainer connection and the ride. */
 let mainWindow: BrowserWindow | null = null;
+/** The tray icon; minimises and restores the main window around a ride. */
+let tray: RideTray | null = null;
 
 function sendRideCommand(command: RideCommand): void {
   mainWindow?.webContents.send(IpcChannel.rideCommand, command);
@@ -150,6 +154,13 @@ function registerIpc(
     if (isRideCommand(command)) sendRideCommand(command);
   });
 
+  // Only the main window runs a ride, so only it reports one.
+  ipcMain.on(IpcChannel.rideStatus, (event, status: unknown) => {
+    if (event.sender === mainWindow?.webContents && isRideStatus(status)) {
+      tray?.setRideStatus(status);
+    }
+  });
+
   // Ride files: main validates the bytes and picks the name and folder.
   ipcMain.handle(IpcChannel.saveRide, async (_event, bytes: unknown, info: unknown) => {
     const saved = await rides.save(bytes, info);
@@ -180,7 +191,10 @@ void app.whenReady().then(async () => {
       void settings.update({ overlays: { [panel]: patch } }).then((result) => {
         if (result.ok) broadcast(IpcChannel.settingsChanged, result.settings);
       }),
-    broadcast: (status) => broadcast(IpcChannel.overlayStatus, status),
+    broadcast: (status) => {
+      broadcast(IpcChannel.overlayStatus, status);
+      tray?.refresh();
+    },
   });
   const rides = new RideFiles({
     dir: join(app.getPath('documents'), 'trainer-overlay', 'rides'),
@@ -235,11 +249,24 @@ void app.whenReady().then(async () => {
   }
   overlay.setRideShortcuts(registered);
 
+  tray = new RideTray({
+    getMainWindow: () => mainWindow,
+    minimizeOnStart: () => settings.get().minimizeOnRideStart,
+    sendCommand: sendRideCommand,
+    endRide: () => mainWindow?.webContents.send(IpcChannel.endRide),
+    overlaysShowing: () => overlay.anyVisible,
+    hideOverlays: () => overlay.hideForNow(),
+    showOverlays: () => overlay.showAgain(),
+    quit: () => app.quit(),
+  });
+  app.on('will-quit', () => tray?.destroy());
+
   mainWindow = createMainWindow();
   // The overlay belongs to the main window: it goes when the main window does.
   mainWindow.on('closed', () => {
     mainWindow = null;
     overlay.destroy();
+    tray?.destroy();
   });
 });
 

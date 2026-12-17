@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Settings } from '../../core';
-import type { AppInfo, OverlayStatus } from '../../preload/api';
+import type { AppInfo, OverlayStatus, RideStatus } from '../../preload/api';
 import { RidePanel } from './RidePanel';
 import { StatusBar } from './StatusBar';
 import { TrainerTools } from './TrainerTools';
@@ -49,6 +49,18 @@ function RideHome({ settings, heartRate }: { settings: Settings; heartRate: Hear
     void window.api.overlay.getStatus().then(setOverlayStatus);
     return window.api.overlay.onStatus(setOverlayStatus);
   }, []);
+
+  // Main minimises this window when a ride starts and builds the tray menu from this.
+  const playerState = session.ride.view?.snapshot.state ?? 'idle';
+  const rideStatus: RideStatus = playerState === 'idle' ? 'none' : playerState;
+  useEffect(() => window.api.ride.publishStatus(rideStatus), [rideStatus]);
+
+  // "End ride" in the tray menu: the same as the End ride button.
+  const stopRide = useRef(session.ride.stop);
+  useEffect(() => {
+    stopRide.current = session.ride.stop;
+  });
+  useEffect(() => window.api.ride.onEnd(() => stopRide.current()), []);
 
   const ridePanel = (
     // Stays mounted through a trainer dropout so the ride carries on.

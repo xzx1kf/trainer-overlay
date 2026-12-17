@@ -74,6 +74,8 @@ const api: TrainerOverlayApi = {
     setVisible: (panel, visible) =>
       ipcRenderer.invoke(IpcChannel.setOverlayVisible, panel, visible) as Promise<void>,
     showForRide: () => ipcRenderer.invoke(IpcChannel.showOverlaysForRide) as Promise<void>,
+    setInteractive: (interactive) =>
+      ipcRenderer.send(IpcChannel.setOverlayInteractive, interactive),
     getStatus: () => ipcRenderer.invoke(IpcChannel.getOverlayStatus) as Promise<OverlayStatus>,
     onStatus: (listener) => subscribe<OverlayStatus>(IpcChannel.overlayStatus, listener),
     publish: (frame) => ipcRenderer.send(IpcChannel.publishOverlayFrame, frame),
@@ -85,6 +87,7 @@ const api: TrainerOverlayApi = {
   ride: {
     sendCommand: (command) => ipcRenderer.send(IpcChannel.sendRideCommand, command),
     onCommand: (listener) => subscribe<RideCommand>(IpcChannel.rideCommand, listener),
+    requestEnd: () => ipcRenderer.send(IpcChannel.requestEndRide),
     publishStatus: (status) => ipcRenderer.send(IpcChannel.rideStatus, status),
     onEnd: (listener) => subscribe<undefined>(IpcChannel.endRide, () => listener()),
   },

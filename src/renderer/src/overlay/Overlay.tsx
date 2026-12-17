@@ -8,6 +8,7 @@ import {
 import type { OverlayFrame, OverlayStatus } from '../../../preload/api';
 import { GraphOverlay } from './GraphOverlay';
 import { MetricsOverlay } from './MetricsOverlay';
+import { RideControlBar } from './RideControlBar';
 import './overlay.css';
 
 /**
@@ -19,6 +20,8 @@ export function Overlay({ panel }: { panel: OverlayPanel }) {
   const [frame, setFrame] = useState<OverlayFrame | null>(null);
   const [status, setStatus] = useState<OverlayStatus | null>(null);
   const [theme, setTheme] = useState<OverlayTheme>(DEFAULT_OVERLAY_THEME);
+  // Pointer over the window. Mouse moves still arrive in click-through mode.
+  const [hovered, setHovered] = useState(false);
 
   // The theme (#46): overlay.css styles html.overlay-view[data-theme=…].
   useEffect(() => {
@@ -43,9 +46,15 @@ export function Overlay({ panel }: { panel: OverlayPanel }) {
   const rideState = frame?.ride?.state;
   const riding = rideState === 'running' || rideState === 'paused';
   const { title } = OVERLAY_PANEL_SPECS[panel];
+  // The metrics overlay has its own control bar (#65); the graph keeps them in its top bar.
+  const barControls = panel === 'metrics';
 
   return (
-    <div className={`overlay overlay-${panel}${clickThrough ? ' click-through' : ''}`}>
+    <div
+      className={`overlay overlay-${panel}${clickThrough ? ' click-through' : ''}`}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
       {!clickThrough && (
         <header className="handle" title="Drag to move">
           <span>⠿ {title}</span>
@@ -53,7 +62,7 @@ export function Overlay({ panel }: { panel: OverlayPanel }) {
             {status?.clickThroughShortcut &&
               `${status.clickThroughShortcut.replace(/Control/, 'Ctrl')}: click-through`}
           </span>
-          {riding && (
+          {riding && !barControls && (
             <span className="controls">
               <button title="Previous step" onClick={() => window.api.ride.sendCommand('skipBack')}>
                 ⏮
@@ -87,6 +96,7 @@ export function Overlay({ panel }: { panel: OverlayPanel }) {
       ) : (
         <p className="waiting">Waiting for the main window…</p>
       )}
+      {barControls && riding && hovered && rideState && <RideControlBar rideState={rideState} />}
     </div>
   );
 }

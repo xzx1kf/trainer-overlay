@@ -129,6 +129,9 @@ function registerIpc(
     if (isOverlayPanel(panel) && typeof visible === 'boolean') overlay.setVisible(panel, visible);
   });
   ipcMain.handle(IpcChannel.showOverlaysForRide, () => overlay.showForRide());
+  ipcMain.on(IpcChannel.setOverlayInteractive, (event, interactive: unknown) => {
+    if (typeof interactive === 'boolean') overlay.setInteractive(event.sender, interactive);
+  });
   ipcMain.handle(IpcChannel.getOverlayStatus, () => overlay.status);
   ipcMain.handle(IpcChannel.openWorkoutFile, async (event): Promise<WorkoutFile | null> => {
     const owner = BrowserWindow.fromWebContents(event.sender);
@@ -152,6 +155,11 @@ function registerIpc(
   // Ride controls clicked in the overlay run in the main window, which owns the ride.
   ipcMain.on(IpcChannel.sendRideCommand, (_event, command: unknown) => {
     if (isRideCommand(command)) sendRideCommand(command);
+  });
+
+  // End ride on the overlay: the main window ends and saves it, as for its own button.
+  ipcMain.on(IpcChannel.requestEndRide, () => {
+    mainWindow?.webContents.send(IpcChannel.endRide);
   });
 
   // Only the main window runs a ride, so only it reports one.

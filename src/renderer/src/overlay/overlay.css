@@ -39,6 +39,8 @@ html.overlay-view {
   --tile-radius: 0;
   --tile-padding: 0;
   --grid-gap: 0.1rem 0.5rem;
+  /* Ride controls bar (#65): solid, so the numbers under it don't show through. */
+  --bar-bg: #141414;
 }
 
 html.overlay-view[data-theme='bold'] {
@@ -64,6 +66,7 @@ html.overlay-view[data-theme='bold'] {
   --tile-radius: 8px;
   --tile-padding: 0.1rem 0.4rem;
   --grid-gap: 0.25rem;
+  --bar-bg: #0b0e15;
 }
 
 html.overlay-view,
@@ -447,4 +450,54 @@ html.overlay-view[data-theme='bold'] .power-cell[data-zone='6'] {
   html.overlay-view[data-theme='bold'] .metrics-panel .power-cell {
     padding: 0.1rem 0.25rem;
   }
+}
+
+/* --- ride controls on the metrics overlay (#65) ------------------------- */
+
+.overlay {
+  position: relative;
+}
+
+/* Over the bottom of the panel while the pointer is on the overlay: the
+   window stays its size, the numbers come back when the pointer leaves. */
+.overlay .ride-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: var(--bar-bg);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.overlay .ride-bar button {
+  height: 36px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.overlay .ride-bar button:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.overlay .ride-bar button.end {
+  color: var(--accent-warn);
+}
+
+.overlay .ride-bar button.end.confirming {
+  background: var(--accent-warn);
+  color: #111;
 }

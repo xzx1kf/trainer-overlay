@@ -34,6 +34,8 @@ export const IpcChannel = {
   readyToClose: 'window:ready-to-close',
   /** Renderer -> main: show or hide one overlay window (remembered for the next ride). */
   setOverlayVisible: 'overlay:set-visible',
+  /** Overlay -> main: the pointer is on (true) or off (false) the ride controls. */
+  setOverlayInteractive: 'overlay:set-interactive',
   /** Renderer -> main: a ride started; show the overlay windows that are switched on. */
   showOverlaysForRide: 'overlay:show-for-ride',
   /** Renderer -> main: current overlay status. */
@@ -52,6 +54,8 @@ export const IpcChannel = {
   rideStatus: 'ride:status',
   /** Main -> main window: end the ride (from the tray menu). */
   endRide: 'ride:end',
+  /** Overlay -> main: End ride was clicked (and confirmed) on the overlay. */
+  requestEndRide: 'ride:request-end',
   /** Main -> main window: run a ride control (from the overlay or a global shortcut). */
   rideCommand: 'ride:command',
   /** Renderer -> main: save a finished ride's .fit file to the rides folder. */
@@ -188,6 +192,11 @@ export interface OverlayFrame {
 export interface OverlayApi {
   /** Show or hide one overlay window; remembered as whether it shows with a ride. */
   setVisible(panel: OverlayPanel, visible: boolean): Promise<void>;
+  /**
+   * Overlay: make this window take clicks while the pointer is on its ride
+   * controls, even in click-through mode; `false` puts click-through back.
+   */
+  setInteractive(interactive: boolean): void;
   /** Show the overlay windows that are switched on (when a ride starts). */
   showForRide(): Promise<void>;
   getStatus(): Promise<OverlayStatus>;
@@ -214,6 +223,8 @@ export interface RideApi {
   sendCommand(command: RideCommand): void;
   /** Main window: ride controls from the overlay or global shortcuts. Returns an unsubscribe function. */
   onCommand(listener: (command: RideCommand) => void): () => void;
+  /** Overlay: end the ride (the main window saves it, as with its End ride button). */
+  requestEnd(): void;
   /** Main window: tell main where the ride is (each time it changes). */
   publishStatus(status: RideStatus): void;
   /** Main window: end the ride, asked from the tray menu. Returns an unsubscribe function. */

@@ -295,6 +295,20 @@ export class Overlays {
     this.notify();
   }
 
+  /**
+   * The pointer moved on or off the ride controls of the overlay showing in
+   * `contents`. On them the window takes clicks even in click-through mode;
+   * off them, click-through (if on) comes back.
+   */
+  setInteractive(contents: Electron.WebContents, interactive: boolean): void {
+    for (const panel of OVERLAY_PANELS) {
+      const win = this.windows[panel].window;
+      if (win && !win.isDestroyed() && win.webContents === contents) {
+        win.setIgnoreMouseEvents(interactive ? false : this.clickThrough, { forward: true });
+      }
+    }
+  }
+
   toggleClickThrough(): void {
     this.clickThrough = !this.clickThrough;
     for (const panel of OVERLAY_PANELS) {

@@ -21,14 +21,16 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-function files(chosen?: string) {
+function files(chosen?: string, openResult = '') {
   const show = vi.fn();
+  const open = vi.fn((_path: string) => Promise.resolve(openResult));
   const rides = new RideFiles({
     dir: join(dir, 'rides'),
     chooseExportPath: () => Promise.resolve(chosen),
     showItemInFolder: show,
+    openPath: open,
   });
-  return { rides, show };
+  return { rides, show, open };
 }
 
 describe('rideFileName', () => {
@@ -115,5 +117,21 @@ describe('RideFiles', () => {
     expect(show).toHaveBeenCalledWith(saved.path);
     await expect(rides.exportFile('C:\\Windows\\win.ini')).rejects.toThrow('Unknown ride file');
     expect(() => rides.showInFolder(join(dir, 'other.fit'))).toThrow('Unknown ride file');
+  });
+});
+
+describe('RideFiles.openFolder', () => {
+  it('creates the rides folder and opens it, even before the first ride', async () => {
+    const { rides, open } = files();
+    await rides.openFolder();
+    expect(open).toHaveBeenCalledWith(join(dir, 'rides'));
+    expect(await readdir(join(dir, 'rides'))).toEqual([]);
+  });
+
+  it('reports a folder that could not be opened', async () => {
+    const { rides } = files(undefined, 'Access is denied.');
+    await expect(rides.openFolder()).rejects.toThrow(
+      'Could not open the rides folder: Access is denied.',
+    );
   });
 });

@@ -56,6 +56,10 @@ export const IpcChannel = {
   exportRide: 'rides:export',
   /** Renderer -> main: show a saved ride in Explorer. */
   showRideInFolder: 'rides:show-in-folder',
+  /** Renderer → main: open the rides folder in Explorer. */
+  openRidesFolder: 'rides:open-folder',
+  /** Renderer → main: open (or focus) the Settings window. */
+  openSettingsWindow: 'window:open-settings',
   /** Renderer -> main: is an intervals.icu key set, and whose is it? (Never the key.) */
   getIntervalsAccount: 'intervals:get-account',
   /** Renderer -> main: test a new API key and store it encrypted if it works. */
@@ -223,6 +227,13 @@ export interface RidesApi {
   exportFile(path: string): Promise<string | null>;
   /** Open Explorer with a ride saved this session selected. */
   showInFolder(path: string): Promise<void>;
+  /** Open the folder rides are saved in. */
+  openFolder(): Promise<void>;
+}
+
+export interface WindowsApi {
+  /** Open the Settings window, or bring it to the front if it's open. */
+  openSettings(): Promise<void>;
 }
 
 export interface IntervalsAccount {
@@ -295,4 +306,5 @@ export interface TrainerOverlayApi {
   ride: RideApi;
   rides: RidesApi;
   intervals: IntervalsApi;
+  windows: WindowsApi;
 }

@@ -104,16 +104,6 @@ export function TrainerPanel({
   return (
     <section className="trainer">
       <h2>Trainer</h2>
-      <label className="toggle">
-        <input
-          type="checkbox"
-          checked={useSimulatedTrainer}
-          onChange={(e) =>
-            void window.api.settings.update({ useSimulatedTrainer: e.target.checked })
-          }
-        />
-        Use simulated trainer <span className="muted">(dev)</span>
-      </label>
 
       <p>
         {trainer.name}: <strong>{state}</strong>{' '}

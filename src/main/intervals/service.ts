@@ -99,7 +99,7 @@ export class IntervalsService {
       return {
         ok: false,
         reason: 'no-key',
-        error: 'Add your intervals.icu API key below to see your planned workouts.',
+        error: 'Add your intervals.icu API key in Settings to see your planned workouts.',
       };
     }
     const oldest = localDate(new Date());

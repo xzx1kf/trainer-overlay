@@ -223,3 +223,80 @@ button.link {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* Main window header: title, FTP, Settings button. */
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.app-header h1 {
+  margin: 0;
+}
+
+.settings-button {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+}
+
+/* Settings window: section list on the left, the section on the right. */
+body:has(.settings-window) {
+  padding: 0;
+}
+
+.settings-window {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem 0.5rem;
+  border-right: 1px solid #2a2a2a;
+  background: #151515;
+}
+
+.settings-nav button {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #ccc;
+  font: inherit;
+  cursor: pointer;
+}
+
+.settings-nav button:hover {
+  background: #1d1d1d;
+}
+
+.settings-nav button.selected {
+  background: #1f2937;
+  color: #fff;
+  font-weight: 600;
+}
+
+.settings-content {
+  padding: 1.5rem 2rem;
+  min-width: 0;
+}
+
+.settings-content h1,
+.settings-content > section > h2:first-child {
+  margin-top: 0;
+  font-size: 1.4rem;
+}
+
+.settings-content .ftp-form {
+  margin-bottom: 0.75rem;
+}

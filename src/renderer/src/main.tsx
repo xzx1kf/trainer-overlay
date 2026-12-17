@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { isOverlayPanel } from '../../core';
 import { App } from './App';
 import { Overlay } from './overlay/Overlay';
+import { SettingsApp } from './SettingsApp';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -13,4 +14,13 @@ const match = /^#overlay-(.+)$/.exec(window.location.hash);
 const panel = match && isOverlayPanel(match[1]) ? match[1] : null;
 if (panel) document.documentElement.classList.add('overlay-view');
 
-createRoot(root).render(<StrictMode>{panel ? <Overlay panel={panel} /> : <App />}</StrictMode>);
+// The Settings window loads it with #settings.
+const view = panel ? (
+  <Overlay panel={panel} />
+) : window.location.hash === '#settings' ? (
+  <SettingsApp />
+) : (
+  <App />
+);
+
+createRoot(root).render(<StrictMode>{view}</StrictMode>);

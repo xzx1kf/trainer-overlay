@@ -43,6 +43,8 @@ export interface RideFilesOptions {
   chooseExportPath(defaultName: string): Promise<string | undefined>;
   /** Show a file in Explorer. */
   showItemInFolder(path: string): void;
+  /** Open a folder in Explorer; resolves to an error message, or '' on success. */
+  openPath(path: string): Promise<string>;
 }
 
 /**
@@ -93,6 +95,13 @@ export class RideFiles {
 
   showInFolder(path: unknown): void {
     this.options.showItemInFolder(this.known(path));
+  }
+
+  /** Open the rides folder, creating it first so it opens before the first ride too. */
+  async openFolder(): Promise<void> {
+    await mkdir(this.options.dir, { recursive: true });
+    const error = await this.options.openPath(this.options.dir);
+    if (error) throw new Error(`Could not open the rides folder: ${error}`);
   }
 
   private known(path: unknown): string {

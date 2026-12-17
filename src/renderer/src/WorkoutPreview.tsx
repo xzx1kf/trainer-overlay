@@ -33,17 +33,20 @@ export function WorkoutPreview({ workout, ftp }: { workout: Workout; ftp: number
         {workout.name} <span className="muted">· {formatDuration(totalDuration(workout))}</span>
       </h2>
       <WorkoutGraph className="preview-graph" workout={workout} ftp={ftp} />
-      <table className="steps">
-        <tbody>
-          {workout.steps.map((step, i) => (
-            <tr key={i}>
-              <td>{step.label ?? `Step ${i + 1}`}</td>
-              <td className="num">{formatDuration(step.durationSec)}</td>
-              <td className="num">{describeTarget(step.target, ftp)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <details className="steps-details">
+        <summary>Steps ({workout.steps.length})</summary>
+        <table className="steps">
+          <tbody>
+            {workout.steps.map((step, i) => (
+              <tr key={i}>
+                <td>{step.label ?? `Step ${i + 1}`}</td>
+                <td className="num">{formatDuration(step.durationSec)}</td>
+                <td className="num">{describeTarget(step.target, ftp)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
     </section>
   );
 }

@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
-import type { AppInfo } from '../../preload/api';
-import { HeartRatePanel } from './HeartRatePanel';
-import { TrainerPanel } from './TrainerPanel';
-import { useHeartRate } from './useHeartRate';
+import type { Settings } from '../../core';
+import type { AppInfo, OverlayStatus } from '../../preload/api';
+import { RidePanel } from './RidePanel';
+import { StatusBar } from './StatusBar';
+import { TrainerTools } from './TrainerTools';
+import { useHeartRate, type HeartRateStatus } from './useHeartRate';
 import { useSettings } from './useSettings';
+import { useTrainerSession } from './useTrainerSession';
 import { WorkoutPanel, type LoadedWorkout } from './WorkoutPanel';
 
+/** The main window: the ride home. Settings live in their own window (#62). */
 export function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const settings = useSettings();
-  const [loaded, setLoaded] = useState<LoadedWorkout | null>(null);
   const heartRate = useHeartRate();
 
   useEffect(() => {
@@ -17,10 +20,52 @@ export function App() {
   }, []);
 
   return (
-    <main>
-      <header className="app-header">
-        <h1>trainer-overlay</h1>
-        {settings && <span className="muted">FTP {settings.ftp} W</span>}
+    <main className="ride-home">
+      {settings && <RideHome settings={settings} heartRate={heartRate} />}
+      {info && (
+        <p className="muted app-info">
+          v{info.version} · Electron {info.electron} · Chrome {info.chrome} · Node {info.node}
+        </p>
+      )}
+    </main>
+  );
+}
+
+function RideHome({ settings, heartRate }: { settings: Settings; heartRate: HeartRateStatus }) {
+  const [loaded, setLoaded] = useState<LoadedWorkout | null>(null);
+  const [overlayStatus, setOverlayStatus] = useState<OverlayStatus | null>(null);
+  const session = useTrainerSession({
+    useSimulatedTrainer: settings.useSimulatedTrainer,
+    ftp: settings.ftp,
+    heartRate: heartRate.latest,
+    heartRateErg: {
+      lthr: settings.lthr,
+      minFtpFraction: settings.hrErgMinFtp,
+      maxFtpFraction: settings.hrErgMaxFtp,
+    },
+  });
+
+  useEffect(() => {
+    void window.api.overlay.getStatus().then(setOverlayStatus);
+    return window.api.overlay.onStatus(setOverlayStatus);
+  }, []);
+
+  const ridePanel = (
+    // Stays mounted through a trainer dropout so the ride carries on.
+    <RidePanel
+      ride={session.ride}
+      workout={loaded?.workout ?? null}
+      connected={session.state === 'connected'}
+      heartRateConnected={heartRate.state === 'connected'}
+      onStart={session.startRide}
+      shortcuts={overlayStatus?.rideShortcuts ?? null}
+    />
+  );
+
+  return (
+    <>
+      <StatusBar session={session} heartRate={heartRate}>
+        <span className="muted">FTP {settings.ftp} W</span>
         <button
           className="settings-button"
           aria-label="Settings"
@@ -42,29 +87,18 @@ export function App() {
             <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
           </svg>
         </button>
-      </header>
-      {settings && (
-        <>
-          <WorkoutPanel loaded={loaded} onLoaded={setLoaded} ftp={settings.ftp} />
-          <TrainerPanel
-            useSimulatedTrainer={settings.useSimulatedTrainer}
-            ftp={settings.ftp}
-            workout={loaded?.workout ?? null}
-            heartRate={heartRate.latest}
-            heartRateErg={{
-              lthr: settings.lthr,
-              minFtpFraction: settings.hrErgMinFtp,
-              maxFtpFraction: settings.hrErgMaxFtp,
-            }}
-          />
-          <HeartRatePanel heartRate={heartRate} />
-        </>
+      </StatusBar>
+
+      {/* During a ride (and until it's closed) the ride replaces the workout picker. */}
+      {session.ride.view ? (
+        <section className="ride-view">{ridePanel}</section>
+      ) : (
+        <WorkoutPanel loaded={loaded} onLoaded={setLoaded} ftp={settings.ftp}>
+          {ridePanel}
+        </WorkoutPanel>
       )}
-      {info && (
-        <p className="muted">
-          v{info.version} · Electron {info.electron} · Chrome {info.chrome} · Node {info.node}
-        </p>
-      )}
-    </main>
+
+      <TrainerTools session={session} />
+    </>
   );
 }

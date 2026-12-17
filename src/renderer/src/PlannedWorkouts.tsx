@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { formatDuration, type PlannedWorkout } from '../../core';
 import type { PlannedWorkoutsResult } from '../../preload/api';
 
@@ -18,16 +18,19 @@ export function plannedDayLabel(date: string, today: string): string {
 
 /**
  * "Planned on intervals.icu" (#48): the rider's planned rides for today and
- * the next days, from the calendar via the stored API key. Picking one
- * loads it like an opened .zwo.
+ * the next days, from the calendar via the stored API key, as cards.
+ * Picking one loads it like an opened .zwo. `children` are more cards after
+ * the planned ones (e.g. "Open .zwo file…").
  */
 export function PlannedWorkouts({
   selectedEventId,
   onPick,
+  children,
 }: {
   /** The planned workout currently loaded, if any. */
   selectedEventId: number | undefined;
   onPick: (planned: PlannedWorkout) => void;
+  children?: ReactNode;
 }) {
   const [result, setResult] = useState<PlannedWorkoutsResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -55,49 +58,55 @@ export function PlannedWorkouts({
     return window.api.intervals.onAccount(() => void refresh());
   }, [fetchList, refresh]);
 
+  const message =
+    result === null ? (
+      <p className="muted">Loading…</p>
+    ) : !result.ok ? (
+      <p className={result.reason === 'no-key' ? 'muted' : 'error'}>{result.error}</p>
+    ) : result.workouts.length === 0 ? (
+      <p className="muted">
+        No rides planned from {plannedDayLabel(result.oldest, result.oldest).toLowerCase()} to{' '}
+        {plannedDayLabel(result.newest, result.oldest)}.
+      </p>
+    ) : null;
+
   return (
     <div className="planned">
       <div className="row">
-        <h3>Planned on intervals.icu</h3>
+        <h2>Planned on intervals.icu</h2>
         {result?.ok !== false || result.reason !== 'no-key' ? (
           <button className="link" disabled={loading} onClick={() => void refresh()}>
             {loading ? 'loading…' : 'refresh'}
           </button>
         ) : null}
       </div>
-      {result === null ? (
-        <p className="muted">Loading…</p>
-      ) : !result.ok ? (
-        <p className={result.reason === 'no-key' ? 'muted' : 'error'}>{result.error}</p>
-      ) : result.workouts.length === 0 ? (
-        <p className="muted">
-          No rides planned from {plannedDayLabel(result.oldest, result.oldest).toLowerCase()} to{' '}
-          {plannedDayLabel(result.newest, result.oldest)}.
-        </p>
-      ) : (
-        <ul className="planned-list">
-          {result.workouts.map((p) => {
+      {message}
+      <ul className="workout-cards">
+        {result?.ok &&
+          result.workouts.map((p) => {
             const selected = p.eventId === selectedEventId;
+            const meta = [
+              p.durationSec !== undefined ? formatDuration(p.durationSec) : null,
+              p.load !== undefined ? `load ${p.load}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ');
             return (
-              <li key={p.eventId} className={selected ? 'selected' : undefined}>
-                <span className="planned-day">{plannedDayLabel(p.date, result.oldest)}</span>
-                <span className="planned-name">{p.name}</span>
-                <span className="muted">
-                  {[
-                    p.durationSec !== undefined ? formatDuration(p.durationSec) : null,
-                    p.load !== undefined ? `load ${p.load}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-                <button onClick={() => onPick(p)} disabled={selected}>
-                  {selected ? 'Loaded' : 'Load'}
+              <li key={p.eventId}>
+                <button
+                  className={selected ? 'workout-card selected' : 'workout-card'}
+                  aria-pressed={selected}
+                  onClick={() => onPick(p)}
+                >
+                  <span className="card-day">{plannedDayLabel(p.date, result.oldest)}</span>
+                  <span className="card-name">{p.name}</span>
+                  {meta && <span className="card-meta">{meta}</span>}
                 </button>
               </li>
             );
           })}
-        </ul>
-      )}
+        {children}
+      </ul>
     </div>
   );
 }

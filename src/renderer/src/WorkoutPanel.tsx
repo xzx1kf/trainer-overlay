@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import {
   formatDuration,
   loadWorkoutFile,
@@ -37,18 +37,20 @@ function SummaryLine({ workout }: { workout: Workout }) {
 }
 
 /**
- * Open a workout: a planned one from intervals.icu, file dialog,
+ * Pick a workout: a planned one from intervals.icu, file dialog,
  * drag-and-drop, or the built-in sample. Shows what will be ridden, or why
- * a file couldn't be used.
+ * a file couldn't be used. `children` (the Start button) go under the preview.
  */
 export function WorkoutPanel({
   loaded,
   onLoaded,
   ftp,
+  children,
 }: {
   loaded: LoadedWorkout | null;
   onLoaded: (loaded: LoadedWorkout) => void;
   ftp: number;
+  children?: ReactNode;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -114,11 +116,16 @@ export function WorkoutPanel({
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => void onDrop(e)}
     >
-      <h2>Workout</h2>
-      <PlannedWorkouts selectedEventId={loadedEventId} onPick={pick} />
+      <h1>What are you riding?</h1>
+      <PlannedWorkouts selectedEventId={loadedEventId} onPick={pick}>
+        <li>
+          <button className="workout-card open-card" onClick={() => void openDialog()}>
+            <span className="card-name">Open .zwo file…</span>
+            <span className="card-meta">or drop one anywhere here</span>
+          </button>
+        </li>
+      </PlannedWorkouts>
       <div className="row">
-        <button onClick={() => void openDialog()}>Open .zwo…</button>
-        <span className="muted">or drop a .zwo file here</span>
         <button
           className="link"
           onClick={() =>
@@ -130,25 +137,28 @@ export function WorkoutPanel({
       </div>
       {error && <p className="error">{error}</p>}
 
-      {loaded ? (
-        <>
-          <SummaryLine workout={loaded.workout} />
-          {loaded.warnings.length > 0 && (
-            <ul className="warnings">
-              {loaded.warnings.map((w, i) => (
-                <li key={i}>{w}</li>
-              ))}
-            </ul>
-          )}
-          {loaded.workout.description && (
-            <p className="muted description">{loaded.workout.description}</p>
-          )}
-          <WorkoutPreview workout={loaded.workout} ftp={ftp} />
-          <p className="muted">From {loaded.fileName}</p>
-        </>
-      ) : (
-        <p className="muted">No workout open.</p>
-      )}
+      <div className="workout-details">
+        {loaded ? (
+          <>
+            <WorkoutPreview workout={loaded.workout} ftp={ftp} />
+            <SummaryLine workout={loaded.workout} />
+            {loaded.warnings.length > 0 && (
+              <ul className="warnings">
+                {loaded.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            )}
+            {loaded.workout.description && (
+              <p className="muted description">{loaded.workout.description}</p>
+            )}
+            <p className="muted">From {loaded.fileName}</p>
+          </>
+        ) : (
+          <p className="muted">No workout open.</p>
+        )}
+        {children}
+      </div>
     </section>
   );
 }

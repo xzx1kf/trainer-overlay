@@ -1,4 +1,4 @@
-import { formatDuration, type Workout } from '../../core';
+import { formatDuration, summarizeWorkout, type Workout } from '../../core';
 import type { RideCommand } from '../../preload/api';
 import { stepLabel } from './overlayFrame';
 import { describeErg, describeTarget } from './rideFormat';
@@ -42,6 +42,7 @@ export function RidePanel({
   ride,
   workout,
   connected,
+  heartRateConnected,
   onStart,
   shortcuts,
 }: {
@@ -49,6 +50,8 @@ export function RidePanel({
   /** The workout that Start would ride; `null` when none is open. */
   workout: Workout | null;
   connected: boolean;
+  /** A heart-rate strap is connected (heart-rate steps need one). */
+  heartRateConnected: boolean;
   /** Start riding `workout`. */
   onStart: (workout: Workout) => void;
   shortcuts: Record<RideCommand, string | null> | null;
@@ -56,13 +59,24 @@ export function RidePanel({
   const view = ride.view;
 
   if (!view) {
+    const needsStrap =
+      workout !== null && !heartRateConnected && summarizeWorkout(workout).heartRateSec > 0;
     return (
       <div className="ride">
-        <button onClick={() => workout && onStart(workout)} disabled={!connected || !workout}>
-          {workout ? `Start ride: ${workout.name}` : 'Start ride'}
+        <button
+          className="start-button"
+          onClick={() => workout && onStart(workout)}
+          disabled={!connected || !workout}
+        >
+          Start ride
         </button>
-        {!workout && <p className="muted">Open a workout above first.</p>}
+        {!workout && <p className="muted">Pick a workout above first.</p>}
         {workout && !connected && <p className="muted">Connect the trainer first.</p>}
+        {needsStrap && (
+          <p className="muted">
+            This workout has heart-rate steps: connect the HR strap to ride them on heart rate.
+          </p>
+        )}
         <RideFileStatus ride={ride} />
       </div>
     );

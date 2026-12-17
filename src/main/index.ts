@@ -18,6 +18,7 @@ import { Overlays } from './overlay-window';
 import { IntervalsService } from './intervals/service';
 import { RideFiles } from './ride-files';
 import { SettingsStore } from './settings-store';
+import { SettingsWindow } from './settings-window';
 
 const PRELOAD = join(import.meta.dirname, '../preload/index.cjs');
 
@@ -98,6 +99,7 @@ function registerIpc(
   overlay: Overlays,
   rides: RideFiles,
   intervals: IntervalsService,
+  settingsWindow: SettingsWindow,
 ): void {
   ipcMain.handle(IpcChannel.getAppInfo, (): AppInfo => ({
     name: app.getName(),
@@ -157,6 +159,9 @@ function registerIpc(
   });
   ipcMain.handle(IpcChannel.exportRide, (_event, path: unknown) => rides.exportFile(path));
   ipcMain.handle(IpcChannel.showRideInFolder, (_event, path: unknown) => rides.showInFolder(path));
+  ipcMain.handle(IpcChannel.openRidesFolder, () => rides.openFolder());
+
+  ipcMain.handle(IpcChannel.openSettingsWindow, () => settingsWindow.open(mainWindow));
 
   // Live data is passed through untouched; the overlay only displays it.
   ipcMain.on(IpcChannel.publishOverlayFrame, (_event, frame: OverlayFrame) => {
@@ -191,6 +196,7 @@ void app.whenReady().then(async () => {
       return result.canceled ? undefined : result.filePath;
     },
     showItemInFolder: (path) => shell.showItemInFolder(path),
+    openPath: (path) => shell.openPath(path),
   });
   const intervals = new IntervalsService({
     keyFile: join(app.getPath('userData'), 'intervals-key.json'),
@@ -207,7 +213,11 @@ void app.whenReady().then(async () => {
   });
   await intervals.start();
   app.on('will-quit', () => intervals.dispose());
-  registerIpc(settings, overlay, rides, intervals);
+  const settingsWindow = new SettingsWindow({
+    preload: PRELOAD,
+    load: (win) => loadRenderer(win, 'settings'),
+  });
+  registerIpc(settings, overlay, rides, intervals, settingsWindow);
   registerBluetoothIpc();
 
   overlay.setShortcut(

@@ -91,6 +91,7 @@ const api: TrainerOverlayApi = {
       ipcRenderer.invoke(IpcChannel.saveRide, bytes, info) as Promise<SavedRide>,
     exportFile: (path) => ipcRenderer.invoke(IpcChannel.exportRide, path) as Promise<string | null>,
     showInFolder: (path) => ipcRenderer.invoke(IpcChannel.showRideInFolder, path) as Promise<void>,
+    openFolder: () => ipcRenderer.invoke(IpcChannel.openRidesFolder) as Promise<void>,
   },
   intervals: {
     getAccount: () =>
@@ -105,6 +106,9 @@ const api: TrainerOverlayApi = {
     retryUpload: (path) => ipcRenderer.invoke(IpcChannel.retryRideUpload, path) as Promise<void>,
     listPlanned: () =>
       ipcRenderer.invoke(IpcChannel.listPlannedWorkouts) as Promise<PlannedWorkoutsResult>,
+  },
+  windows: {
+    openSettings: () => ipcRenderer.invoke(IpcChannel.openSettingsWindow) as Promise<void>,
   },
 };
 

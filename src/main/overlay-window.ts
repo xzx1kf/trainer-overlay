@@ -211,6 +211,8 @@ export class Overlays {
     togglePause: null,
     skipForward: null,
     skipBack: null,
+    intensityUp: null,
+    intensityDown: null,
   };
   /** Latest live data, replayed to an overlay when its page (re)loads. */
   private lastFrame: OverlayFrame | null = null;

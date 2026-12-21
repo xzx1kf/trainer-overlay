@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PlayerState } from '../../../core';
+import { formatIntensity } from '../rideFormat';
 
 /** How long "End ride?" waits for the second click. */
 const CONFIRM_MS = 4000;
@@ -21,9 +22,16 @@ const ICON = {
  * the pointer is over the overlay. While the pointer is on them the window
  * takes clicks, even in click-through mode; off them, click-through comes
  * back. They send the same ride commands as the tray and the shortcuts, run
- * by the main window, which owns the ride.
+ * by the main window, which owns the ride. − and + change the workout's
+ * intensity by 1 % (#70), with the current intensity between them.
  */
-export function RideControlBar({ rideState }: { rideState: PlayerState }) {
+export function RideControlBar({
+  rideState,
+  intensity,
+}: {
+  rideState: PlayerState;
+  intensity: number;
+}) {
   const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
@@ -47,6 +55,30 @@ export function RideControlBar({ rideState }: { rideState: PlayerState }) {
         setConfirming(false);
       }}
     >
+      <button
+        aria-label="Intensity down 1 %"
+        title="Intensity −1 %"
+        onClick={() => window.api.ride.sendCommand('intensityDown')}
+      >
+        <svg {...ICON}>
+          <path d="M6 12h12" />
+        </svg>
+      </button>
+      <span
+        className={intensity === 1 ? 'intensity' : 'intensity off-plan'}
+        title="Workout intensity"
+      >
+        {formatIntensity(intensity, true)}
+      </span>
+      <button
+        aria-label="Intensity up 1 %"
+        title="Intensity +1 %"
+        onClick={() => window.api.ride.sendCommand('intensityUp')}
+      >
+        <svg {...ICON}>
+          <path d="M6 12h12M12 6v12" />
+        </svg>
+      </button>
       <button
         aria-label={paused ? 'Resume' : 'Pause'}
         title={paused ? 'Resume' : 'Pause'}

@@ -2,6 +2,11 @@ import type { ErgMode, InstantTarget } from '../../core';
 
 type HeartRateMode = Extract<ErgMode, { kind: 'heartRate' }>;
 
+/** An intensity as whole percent, e.g. 0.97 → "97 %" (or "97%" `compact`, for the overlay). */
+export function formatIntensity(intensity: number, compact = false): string {
+  return `${Math.round(intensity * 100)}${compact ? '' : ' '}%`;
+}
+
 export function describeTarget(target: InstantTarget | null): string {
   if (!target) return '–';
   switch (target.kind) {

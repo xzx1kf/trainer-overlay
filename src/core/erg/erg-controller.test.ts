@@ -187,6 +187,90 @@ describe('ErgController', () => {
     });
   });
 
+  describe('intensity (#70)', () => {
+    it('starts at 100 %', async () => {
+      const { erg } = await setup();
+      expect(erg.intensity).toBe(1);
+    });
+
+    it('scales the current power target straight away, mid-step', async () => {
+      const { player, sent, erg, ride } = await setup();
+      player.start();
+      await ride(12); // 100 % step: 200 W
+      expect(erg.adjustIntensity(-1)).toBe(0.99);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sent.at(-1)).toBe(198);
+      expect(erg.mode).toEqual({ kind: 'erg', watts: 198 });
+      erg.adjustIntensity(+3);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sent.at(-1)).toBe(204);
+    });
+
+    it('scales ramps and carries over to later steps', async () => {
+      const { player, sent, erg, ride } = await setup();
+      player.start();
+      erg.setIntensity(0.9);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sent.at(-1)).toBe(90); // 50 % × 0.9 × 200
+      await ride(12);
+      expect(sent.at(-1)).toBe(180); // next step, 100 % × 0.9
+    });
+
+    it('does not drift over many ±1 % steps', async () => {
+      const { erg } = await setup();
+      for (let i = 0; i < 7; i++) erg.adjustIntensity(+1);
+      expect(erg.intensity).toBe(1.07);
+      for (let i = 0; i < 7; i++) erg.adjustIntensity(-1);
+      expect(erg.intensity).toBe(1);
+    });
+
+    it('is clamped to 50–150 %', async () => {
+      const { erg } = await setup();
+      expect(erg.setIntensity(2)).toBe(1.5);
+      expect(erg.adjustIntensity(+1)).toBe(1.5);
+      expect(erg.setIntensity(0.1)).toBe(0.5);
+      expect(erg.adjustIntensity(-1)).toBe(0.5);
+      expect(() => erg.setIntensity(Number.NaN)).toThrow(RangeError);
+    });
+
+    it('sends nothing when the clamped intensity does not change', async () => {
+      const { player, sent, erg, ride } = await setup();
+      player.start();
+      await ride(12);
+      erg.setIntensity(1.5);
+      await vi.advanceTimersByTimeAsync(0);
+      const count = sent.length;
+      erg.adjustIntensity(+1);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sent.length).toBe(count);
+    });
+
+    it('leaves the pause power and free ride alone', async () => {
+      const { player, sent, erg, ride } = await setup();
+      player.start();
+      await ride(12);
+      erg.setIntensity(1.2);
+      player.pause();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(erg.mode).toEqual({ kind: 'paused', watts: 100 });
+      player.resume();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sent.at(-1)).toBe(240);
+      await ride(20); // into the free-ride step
+      expect(erg.mode).toEqual({ kind: 'released', reason: 'free' });
+    });
+
+    it('keeps the intensity through an FTP change', async () => {
+      const { player, sent, erg, ride } = await setup();
+      player.start();
+      await ride(12);
+      erg.setIntensity(0.95);
+      erg.setFtp(300);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sent.at(-1)).toBe(285);
+    });
+  });
+
   describe('connection', () => {
     it('sends the current target once the trainer connects', async () => {
       const { player, trainer, sent, ride } = await setup({ connect: false });

@@ -6,6 +6,7 @@ import {
   NON_POWER_BLOCK_HEIGHT,
   profileBlocks,
   type OverlayThemeSpec,
+  type ProfileIntensity,
   type TimelineTrace,
   type PowerZone,
   type Workout,
@@ -71,6 +72,8 @@ export interface WorkoutGraphProps {
   traceVersion?: number;
   /** Line widths from the overlay theme (#46). Default: Classic. */
   lines?: OverlayThemeSpec['graph'];
+  /** In-ride intensity (#70): power from `fromSec` on is drawn scaled. */
+  adjust?: ProfileIntensity;
   className?: string;
 }
 
@@ -89,8 +92,12 @@ export function WorkoutGraph({
   hrRange,
   traceVersion = 0,
   lines = OVERLAY_THEME_SPECS.classic.graph,
+  adjust,
   className,
 }: WorkoutGraphProps) {
+  // Primitives, so a new `adjust` object with the same values doesn't repaint.
+  const intensity = adjust?.intensity ?? 1;
+  const fromSec = intensity === 1 ? 0 : (adjust?.fromSec ?? 0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0, dpr: 1 });
 
@@ -117,9 +124,9 @@ export function WorkoutGraph({
     const ctx = off.getContext('2d');
     if (!ctx) return null;
     ctx.scale(dpr, dpr);
-    paintProfile(ctx, workout, width, height);
+    paintProfile(ctx, workout, width, height, { intensity, fromSec });
     return off;
-  }, [workout, size]);
+  }, [workout, size, intensity, fromSec]);
 
   // Compose: profile, trace, cursor.
   useEffect(() => {
@@ -136,7 +143,7 @@ export function WorkoutGraph({
     ctx.drawImage(layer, 0, 0);
     ctx.scale(dpr, dpr);
 
-    const scale = graphScale(workout, { width, height });
+    const scale = graphScale(workout, { width, height }, { intensity, fromSec });
     const totalSec = workout.steps.reduce((sum, s) => sum + s.durationSec, 0);
 
     if (positionSec !== null && totalSec > 0) {
@@ -175,7 +182,20 @@ export function WorkoutGraph({
       ctx.lineTo(x, height);
       ctx.stroke();
     }
-  }, [layer, size, workout, ftp, positionSec, trace, hrTrace, hrRange, traceVersion, lines]);
+  }, [
+    layer,
+    size,
+    workout,
+    ftp,
+    positionSec,
+    trace,
+    hrTrace,
+    hrRange,
+    traceVersion,
+    lines,
+    intensity,
+    fromSec,
+  ]);
 
   return <canvas ref={canvasRef} className={className} />;
 }
@@ -185,13 +205,14 @@ function paintProfile(
   workout: Workout,
   width: number,
   height: number,
+  adjust: ProfileIntensity,
 ) {
-  const scale = graphScale(workout, { width, height });
+  const scale = graphScale(workout, { width, height }, adjust);
   const bottom = height;
   // A hairline gap between blocks, when they are wide enough to afford it.
   const gapFor = (x0: number, x1: number) => (x1 - x0 > 3 ? 0.5 : 0);
 
-  for (const block of profileBlocks(workout)) {
+  for (const block of profileBlocks(workout, adjust)) {
     const x0 = scale.x(block.startSec);
     const x1 = scale.x(block.endSec);
     const gap = gapFor(x0, x1);

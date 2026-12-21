@@ -8,7 +8,7 @@ import {
 } from '../../../core';
 import type { OverlayFrame } from '../../../preload/api';
 import { WorkoutGraph } from '../graph/WorkoutGraph';
-import { describeErg } from '../rideFormat';
+import { describeErg, formatIntensity } from '../rideFormat';
 
 type HrRange = Pick<Settings, 'restingHr' | 'maxHr'>;
 
@@ -69,6 +69,7 @@ export function GraphOverlay({ frame, theme }: { frame: OverlayFrame; theme: Ove
   }
 
   const erg = describeErg(ride.mode);
+  const offPlan = ride.intensity === 1 ? null : formatIntensity(ride.intensity);
   return (
     <div className="body with-graph">
       <div className="graph-wrap">
@@ -82,6 +83,7 @@ export function GraphOverlay({ frame, theme }: { frame: OverlayFrame; theme: Ove
           hrRange={hrRange}
           traceVersion={traceVersion}
           lines={OVERLAY_THEME_SPECS[theme].graph}
+          adjust={{ intensity: ride.intensity, fromSec: Math.floor(ride.positionSec) }}
         />
         <span
           className={
@@ -92,7 +94,7 @@ export function GraphOverlay({ frame, theme }: { frame: OverlayFrame; theme: Ove
             ? erg.short
             : ride.mode.kind === 'heartRate'
               ? [ride.stepLabel, erg.short].filter(Boolean).join(' · ')
-              : (ride.stepLabel ?? ride.state)}
+              : [ride.stepLabel ?? ride.state, offPlan].filter(Boolean).join(' · ')}
         </span>
       </div>
     </div>

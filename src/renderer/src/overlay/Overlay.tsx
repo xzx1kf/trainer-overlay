@@ -96,7 +96,9 @@ export function Overlay({ panel }: { panel: OverlayPanel }) {
       ) : (
         <p className="waiting">Waiting for the main window…</p>
       )}
-      {barControls && riding && hovered && rideState && <RideControlBar rideState={rideState} />}
+      {barControls && riding && hovered && rideState && (
+        <RideControlBar rideState={rideState} intensity={frame?.ride?.intensity ?? 1} />
+      )}
     </div>
   );
 }

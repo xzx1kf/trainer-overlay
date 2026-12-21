@@ -89,8 +89,17 @@ export const IpcChannel = {
 /** Largest ride file we accept: a 10-hour ride at 1 Hz is well under 2 MB. */
 export const MAX_RIDE_FILE_BYTES = 20 * 1024 * 1024;
 
-/** Ride controls that can come from the overlay or a global shortcut. */
-export const RIDE_COMMANDS = ['togglePause', 'skipForward', 'skipBack'] as const;
+/**
+ * Ride controls that can come from the overlay or a global shortcut.
+ * `intensityUp` / `intensityDown` change the workout's power by 1 % (#70).
+ */
+export const RIDE_COMMANDS = [
+  'togglePause',
+  'skipForward',
+  'skipBack',
+  'intensityUp',
+  'intensityDown',
+] as const;
 export type RideCommand = (typeof RIDE_COMMANDS)[number];
 
 export function isRideCommand(value: unknown): value is RideCommand {
@@ -186,6 +195,8 @@ export interface OverlayFrame {
     lapRemainingSec: number;
     target: InstantTarget | null;
     mode: ErgMode;
+    /** In-ride intensity (#70): power targets are this multiple of the plan; 1 = as planned. */
+    intensity: number;
   } | null;
 }
 

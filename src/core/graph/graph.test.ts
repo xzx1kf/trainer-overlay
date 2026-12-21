@@ -47,6 +47,45 @@ describe('profileBlocks', () => {
   });
 });
 
+describe('profileBlocks with an intensity change (#70)', () => {
+  /** The power blocks' [startSec, endSec, from, to, zone], rounded for comparing. */
+  const power = (blocks: ReturnType<typeof profileBlocks>) =>
+    blocks.flatMap((b) =>
+      b.kind === 'power'
+        ? [[b.startSec, b.endSec, +b.from.toFixed(4), +b.to.toFixed(4), b.zone]]
+        : [],
+    );
+
+  it('scales power from fromSec on, splitting the block it falls in', () => {
+    const blocks = profileBlocks(workout, { intensity: 1.1, fromSec: 300 });
+    expect(power(blocks)).toEqual([
+      [0, 300, 0.5, 0.625, 2],
+      [300, 600, 0.6875, 0.825, 2],
+      [600, 900, 1.21, 1.21, 6],
+    ]);
+    // HR and free-ride blocks are left alone.
+    expect(blocks.slice(3)).toEqual(profileBlocks(workout).slice(2));
+  });
+
+  it('leaves blocks ridden before fromSec as planned', () => {
+    const blocks = profileBlocks(workout, { intensity: 0.9, fromSec: 600 });
+    expect(blocks[0]).toEqual(profileBlocks(workout)[0]);
+    expect(power(blocks)[1]).toEqual([600, 900, 0.99, 0.99, 4]);
+  });
+
+  it('is the plan at 100 %', () => {
+    expect(profileBlocks(workout, { intensity: 1, fromSec: 300 })).toEqual(profileBlocks(workout));
+  });
+
+  it('raises the graph scale to fit a harder rest of the workout', () => {
+    const size = { width: 10, height: 10 };
+    const plain = graphScale(workout, size).maxFraction;
+    expect(graphScale(workout, size, { intensity: 1.2, fromSec: 0 }).maxFraction).toBeCloseTo(
+      plain * 1.2,
+    );
+  });
+});
+
 describe('graphScale', () => {
   it('maps the whole workout to the width and FTP fractions to height', () => {
     const s = graphScale(workout, { width: 400, height: 100 });

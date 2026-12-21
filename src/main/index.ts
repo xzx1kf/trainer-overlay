@@ -1,6 +1,15 @@
 import { readFile, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, safeStorage, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  powerSaveBlocker,
+  safeStorage,
+  shell,
+} from 'electron';
 import {
   IpcChannel,
   isRideCommand,
@@ -17,6 +26,7 @@ import { attachBluetoothPicker, registerBluetoothIpc } from './bluetooth-picker'
 import { guardWindowClose } from './close-guard';
 import { Overlays } from './overlay-window';
 import { IntervalsService } from './intervals/service';
+import { KeepAwake } from './keep-awake';
 import { RideFiles } from './ride-files';
 import { SettingsStore } from './settings-store';
 import { SettingsWindow } from './settings-window';
@@ -41,6 +51,8 @@ const RIDE_SHORTCUTS: Record<RideCommand, string> = {
 let mainWindow: BrowserWindow | null = null;
 /** The tray icon; minimises and restores the main window around a ride. */
 let tray: RideTray | null = null;
+/** Keeps the screen on and the PC awake while a ride runs (#51). */
+const keepAwake = new KeepAwake(powerSaveBlocker);
 
 function sendRideCommand(command: RideCommand): void {
   mainWindow?.webContents.send(IpcChannel.rideCommand, command);
@@ -166,6 +178,7 @@ function registerIpc(
   ipcMain.on(IpcChannel.rideStatus, (event, status: unknown) => {
     if (event.sender === mainWindow?.webContents && isRideStatus(status)) {
       tray?.setRideStatus(status);
+      keepAwake.setRideStatus(status);
     }
   });
 
@@ -270,15 +283,21 @@ void app.whenReady().then(async () => {
   app.on('will-quit', () => tray?.destroy());
 
   mainWindow = createMainWindow();
+  // The ride lives in this window's renderer: if it dies, so does the ride.
+  mainWindow.webContents.on('render-process-gone', () => keepAwake.release());
   // The overlay belongs to the main window: it goes when the main window does.
   mainWindow.on('closed', () => {
     mainWindow = null;
+    keepAwake.release();
     overlay.destroy();
     tray?.destroy();
   });
 });
 
-app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
+  keepAwake.release();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

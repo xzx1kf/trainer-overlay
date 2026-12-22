@@ -1,45 +1,22 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import {
-  formatDuration,
   loadWorkoutFile,
   plannedWorkoutToWorkout,
-  summarizeWorkout,
   type PlannedWorkout,
-  type Workout,
   type WorkoutLoad,
 } from '../../core';
 import { MAX_WORKOUT_FILE_BYTES } from '../../preload/api';
 import { PlannedWorkouts } from './PlannedWorkouts';
 import { sampleWorkout } from './sampleWorkout';
+import { WorkoutCard } from './WorkoutCard';
 import { WorkoutPreview } from './WorkoutPreview';
 
 export type LoadedWorkout = Extract<WorkoutLoad, { ok: true }>;
 
-/** One line: duration, estimated IF/TSS, and what the estimate leaves out. */
-function SummaryLine({ workout }: { workout: Workout }) {
-  const s = summarizeWorkout(workout);
-  const parts = [formatDuration(s.totalSec), `${s.stepCount} steps`];
-  if (s.intensityFactor !== undefined && s.tss !== undefined) {
-    parts.push(`IF ${s.intensityFactor.toFixed(2)}`, `TSS ≈ ${Math.round(s.tss)}`);
-  }
-  const unestimated = s.heartRateSec + s.freeSec;
-  return (
-    <p>
-      {parts.join(' · ')}
-      {unestimated > 0 && (
-        <span className="muted">
-          {' '}
-          (estimate excludes {formatDuration(unestimated)} of HR / free-ride steps)
-        </span>
-      )}
-    </p>
-  );
-}
-
 /**
  * Pick a workout: a planned one from intervals.icu, file dialog,
  * drag-and-drop, or the built-in sample. Shows what will be ridden, or why
- * a file couldn't be used. `children` (the Start button) go under the preview.
+ * a file couldn't be used. `children` (the start bar) go at the bottom.
  */
 export function WorkoutPanel({
   loaded,
@@ -83,6 +60,11 @@ export function WorkoutPanel({
     accept(plannedWorkoutToWorkout(workout, ftp));
   }
 
+  /** Open today's planned ride, unless something else was picked meanwhile. */
+  function offerToday(workout: PlannedWorkout) {
+    if (!loaded) pick(workout);
+  }
+
   async function openDialog() {
     setError(null);
     try {
@@ -116,49 +98,48 @@ export function WorkoutPanel({
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => void onDrop(e)}
     >
-      <h1>What are you riding?</h1>
-      <PlannedWorkouts selectedEventId={loadedEventId} onPick={pick}>
-        <li>
-          <button className="workout-card open-card" onClick={() => void openDialog()}>
-            <span className="card-name">Open .zwo file…</span>
-            <span className="card-meta">or drop one anywhere here</span>
-          </button>
-        </li>
-      </PlannedWorkouts>
-      <div className="row">
-        <button
-          className="link"
-          onClick={() =>
-            accept({ ok: true, fileName: '(sample)', workout: sampleWorkout, warnings: [] })
-          }
-        >
-          use the sample workout
-        </button>
-      </div>
-      {error && <p className="error">{error}</p>}
-
-      <div className="workout-details">
-        {loaded ? (
-          <>
-            <WorkoutPreview workout={loaded.workout} ftp={ftp} />
-            <SummaryLine workout={loaded.workout} />
-            {loaded.warnings.length > 0 && (
-              <ul className="warnings">
-                {loaded.warnings.map((w, i) => (
-                  <li key={i}>{w}</li>
-                ))}
-              </ul>
-            )}
-            {loaded.workout.description && (
-              <p className="muted description">{loaded.workout.description}</p>
-            )}
-            <p className="muted">From {loaded.fileName}</p>
-          </>
-        ) : (
-          <p className="muted">No workout open.</p>
+      <PlannedWorkouts
+        selectedEventId={loadedEventId}
+        ftp={ftp}
+        onPick={pick}
+        onToday={offerToday}
+        onOpenFile={() => void openDialog()}
+      >
+        {loaded && loadedEventId === undefined && (
+          <li>
+            <WorkoutCard
+              day={loaded.fileName}
+              name={loaded.workout.name}
+              workout={loaded.workout}
+              selected
+            />
+          </li>
         )}
-        {children}
+      </PlannedWorkouts>
+
+      <div className="stage">
+        {error && <p className="notice error">{error}</p>}
+        {loaded ? (
+          <WorkoutPreview workout={loaded.workout} ftp={ftp} warnings={loaded.warnings} />
+        ) : (
+          <div className="empty">
+            <h1>What are you riding?</h1>
+            <p>
+              Pick a planned workout, open a .zwo file or drop one here, or{' '}
+              <button
+                className="link"
+                onClick={() =>
+                  accept({ ok: true, fileName: 'Sample', workout: sampleWorkout, warnings: [] })
+                }
+              >
+                try the sample workout
+              </button>
+              .
+            </p>
+          </div>
+        )}
       </div>
+      {children}
     </section>
   );
 }

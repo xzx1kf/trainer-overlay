@@ -5,7 +5,6 @@ import { DEFAULT_SIM_CADENCE, type TrainerSession } from './useTrainerSession';
 /**
  * Testing aids, folded away at the bottom of the main window: live numbers,
  * a manual ERG target, and the simulated trainer's cadence and HR.
- * Open by default with the simulated trainer, which is only for testing.
  */
 export function TrainerTools({ session }: { session: TrainerSession }) {
   const { trainer, state, latest, riding } = session;
@@ -18,7 +17,7 @@ export function TrainerTools({ session }: { session: TrainerSession }) {
   }
 
   return (
-    <details className="trainer-tools" open={trainer instanceof SimulatedTrainer}>
+    <details className="trainer-tools">
       <summary>Trainer tools</summary>
       <dl className="metrics">
         <div>

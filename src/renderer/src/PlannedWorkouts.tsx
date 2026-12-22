@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { formatDuration, type PlannedWorkout } from '../../core';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { plannedWorkoutToWorkout, type PlannedWorkout } from '../../core';
 import type { PlannedWorkoutsResult } from '../../preload/api';
+import { WorkoutCard } from './WorkoutCard';
 
 /** "Today", "Tomorrow", else e.g. "Fri 18 Dec". `date` and `today` are yyyy-MM-dd. */
 export function plannedDayLabel(date: string, today: string): string {
@@ -19,21 +20,35 @@ export function plannedDayLabel(date: string, today: string): string {
 /**
  * "Planned on intervals.icu" (#48): the rider's planned rides for today and
  * the next days, from the calendar via the stored API key, as cards.
- * Picking one loads it like an opened .zwo. `children` are more cards after
- * the planned ones (e.g. "Open .zwo file…").
+ * Picking one loads it like an opened .zwo. The first ride planned for today
+ * is offered through `onToday` when the list first loads. `children` are more
+ * cards after the planned ones (e.g. an opened file).
  */
 export function PlannedWorkouts({
   selectedEventId,
+  ftp,
   onPick,
+  onToday,
+  onOpenFile,
   children,
 }: {
   /** The planned workout currently loaded, if any. */
   selectedEventId: number | undefined;
+  /** To turn planned watts into the profile on each card. */
+  ftp: number;
   onPick: (planned: PlannedWorkout) => void;
+  onToday: (planned: PlannedWorkout) => void;
+  /** Choose a .zwo file instead. */
+  onOpenFile: () => void;
   children?: ReactNode;
 }) {
   const [result, setResult] = useState<PlannedWorkoutsResult | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const onTodayRef = useRef(onToday);
+  useEffect(() => {
+    onTodayRef.current = onToday;
+  }, [onToday]);
 
   /** Ask main for the list; never rejects. */
   const fetchList = useCallback(
@@ -54,7 +69,11 @@ export function PlannedWorkouts({
 
   // On opening, and again when the API key is added, changed or removed.
   useEffect(() => {
-    void fetchList().then(setResult);
+    void fetchList().then((r) => {
+      setResult(r);
+      const today = r.ok ? r.workouts.find((p) => p.date === r.oldest) : undefined;
+      if (today) onTodayRef.current(today);
+    });
     return window.api.intervals.onAccount(() => void refresh());
   }, [fetchList, refresh]);
 
@@ -71,42 +90,36 @@ export function PlannedWorkouts({
     ) : null;
 
   return (
-    <div className="planned">
-      <div className="row">
-        <h2>Planned on intervals.icu</h2>
-        {result?.ok !== false || result.reason !== 'no-key' ? (
-          <button className="link" disabled={loading} onClick={() => void refresh()}>
-            {loading ? 'loading…' : 'refresh'}
-          </button>
-        ) : null}
-      </div>
-      {message}
+    <nav className="planned" aria-label="Workouts">
       <ul className="workout-cards">
         {result?.ok &&
           result.workouts.map((p) => {
-            const selected = p.eventId === selectedEventId;
-            const meta = [
-              p.durationSec !== undefined ? formatDuration(p.durationSec) : null,
-              p.load !== undefined ? `load ${p.load}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ');
+            const converted = plannedWorkoutToWorkout(p, ftp);
             return (
               <li key={p.eventId}>
-                <button
-                  className={selected ? 'workout-card selected' : 'workout-card'}
-                  aria-pressed={selected}
-                  onClick={() => onPick(p)}
-                >
-                  <span className="card-day">{plannedDayLabel(p.date, result.oldest)}</span>
-                  <span className="card-name">{p.name}</span>
-                  {meta && <span className="card-meta">{meta}</span>}
-                </button>
+                <WorkoutCard
+                  day={plannedDayLabel(p.date, result.oldest)}
+                  name={p.name}
+                  workout={converted.ok ? converted.workout : null}
+                  selected={p.eventId === selectedEventId}
+                  onPick={() => onPick(p)}
+                />
               </li>
             );
           })}
         {children}
+        <li className="card-actions">
+          {result?.ok !== false || result.reason !== 'no-key' ? (
+            <button className="link" disabled={loading} onClick={() => void refresh()}>
+              {loading ? 'Refreshing…' : 'Refresh plan'}
+            </button>
+          ) : null}
+          <button className="link" title="Or drop a file on this window" onClick={onOpenFile}>
+            Open .zwo file…
+          </button>
+        </li>
       </ul>
-    </div>
+      {message && <div className="planned-status">{message}</div>}
+    </nav>
   );
 }

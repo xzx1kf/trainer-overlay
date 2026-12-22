@@ -203,6 +203,10 @@ function registerIpc(
   });
 }
 
+// Matches appId in electron-builder.yml, so Windows groups the installed app's windows
+// with its Start menu shortcut and taskbar pin.
+if (app.isPackaged) app.setAppUserModelId('io.github.xzx1kf.trainer-overlay');
+
 void app.whenReady().then(async () => {
   const settings = new SettingsStore(join(app.getPath('userData'), 'settings.json'));
   await settings.load();

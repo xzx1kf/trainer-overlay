@@ -45,6 +45,8 @@ const RIDE_SHORTCUTS: Record<RideCommand, string> = {
   togglePause: 'Control+Alt+P',
   skipForward: 'Control+Alt+N',
   skipBack: 'Control+Alt+B',
+  intensityUp: 'Control+Alt+=',
+  intensityDown: 'Control+Alt+-',
 };
 
 /** The main window: owns the trainer connection and the ride. */

@@ -31,8 +31,43 @@ export type ProfileBlock =
   | { kind: 'heartRate'; startSec: number; endSec: number }
   | { kind: 'free'; startSec: number; endSec: number };
 
-/** The workout as blocks; zero-length steps are left out. */
-export function profileBlocks(workout: Workout): ProfileBlock[] {
+/**
+ * An in-ride intensity change (#70): power from `fromSec` on is drawn at
+ * `intensity` × the plan. What was ridden before stays as planned.
+ */
+export interface ProfileIntensity {
+  intensity: number;
+  fromSec: number;
+}
+
+/**
+ * The workout as blocks; zero-length steps are left out. With `adjust`,
+ * power blocks from `adjust.fromSec` on are scaled by its intensity, and a
+ * block that straddles that point is split there.
+ */
+export function profileBlocks(workout: Workout, adjust?: ProfileIntensity): ProfileBlock[] {
+  const blocks = planBlocks(workout);
+  if (!adjust || adjust.intensity === 1) return blocks;
+  return blocks.flatMap((block) => scaleBlock(block, adjust));
+}
+
+function powerBlock(startSec: number, endSec: number, from: number, to: number): ProfileBlock {
+  return { kind: 'power', startSec, endSec, from, to, zone: powerZone((from + to) / 2) };
+}
+
+function scaleBlock(block: ProfileBlock, { intensity, fromSec }: ProfileIntensity): ProfileBlock[] {
+  if (block.kind !== 'power' || block.endSec <= fromSec) return [block];
+  const { startSec, endSec, from, to } = block;
+  if (startSec >= fromSec) return [powerBlock(startSec, endSec, from * intensity, to * intensity)];
+  // Split at fromSec: the planned part, then the scaled rest.
+  const at = from + ((to - from) * (fromSec - startSec)) / (endSec - startSec);
+  return [
+    powerBlock(startSec, fromSec, from, at),
+    powerBlock(fromSec, endSec, at * intensity, to * intensity),
+  ];
+}
+
+function planBlocks(workout: Workout): ProfileBlock[] {
   const blocks: ProfileBlock[] = [];
   let start = 0;
   for (const step of workout.steps) {
@@ -87,13 +122,17 @@ export interface GraphScale {
 
 /**
  * Map workout units to a `width` × `height` pixel box. The y axis runs to
- * 10 % above the hardest target, and at least to 120 % FTP so live power
+ * 10 % above the hardest target (after any intensity `adjust`), and at least to 120 % FTP so live power
  * above target stays on the graph.
  */
-export function graphScale(workout: Workout, size: { width: number; height: number }): GraphScale {
+export function graphScale(
+  workout: Workout,
+  size: { width: number; height: number },
+  adjust?: ProfileIntensity,
+): GraphScale {
   const totalSec = workout.steps.reduce((sum, s) => sum + s.durationSec, 0);
   let peak = 0;
-  for (const block of profileBlocks(workout)) {
+  for (const block of profileBlocks(workout, adjust)) {
     if (block.kind === 'power') peak = Math.max(peak, block.from, block.to);
   }
   const maxFraction = Math.max(1.2, peak * 1.1);

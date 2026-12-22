@@ -44,6 +44,8 @@ export interface RideView {
   workout: Workout;
   snapshot: PlayerSnapshot;
   mode: ErgMode;
+  /** In-ride intensity (#70): power targets are this multiple of the plan. */
+  intensity: number;
   /** Last command the trainer rejected, if any. */
   error: string | null;
 }
@@ -58,6 +60,10 @@ export interface RideControls {
   togglePause(): void;
   skipForward(): void;
   skipBack(): void;
+  /** Raise the workout's power targets by 1 % (#70). */
+  intensityUp(): void;
+  /** Lower the workout's power targets by 1 %. */
+  intensityDown(): void;
   /** End the ride (saving its file) and release ERG. */
   stop(): void;
   /** The last ride's file: saving, saved, or failed. `null` before any ride ended. */
@@ -81,12 +87,13 @@ function viewOf(ride: Ride, error: string | null): Tracked {
     workout: ride.player.workout,
     snapshot: ride.player.snapshot(),
     mode: ride.erg.mode,
+    intensity: ride.erg.intensity,
     error,
   };
 }
 
 /** Run a ride control if the player is in a state that allows it. */
-function runCommand(player: WorkoutPlayer, command: RideCommand): void {
+function runCommand({ player, erg }: Ride, command: RideCommand): void {
   const active = player.state === 'running' || player.state === 'paused';
   switch (command) {
     case 'togglePause':
@@ -98,6 +105,12 @@ function runCommand(player: WorkoutPlayer, command: RideCommand): void {
       break;
     case 'skipBack':
       if (active) player.skipBack();
+      break;
+    case 'intensityUp':
+      if (active) erg.adjustIntensity(+1);
+      break;
+    case 'intensityDown':
+      if (active) erg.adjustIntensity(-1);
       break;
   }
 }
@@ -187,7 +200,7 @@ export function useRide(
     });
     const offError = erg.onError((e) => refresh({ error: e.message }));
     const offCommand = window.api.ride.onCommand((command) => {
-      runCommand(player, command);
+      runCommand(current, command);
       step();
       refresh();
     });
@@ -225,7 +238,7 @@ export function useRide(
   /** Run a ride control and show its effect straight away (called from event handlers). */
   function control(command: RideCommand): void {
     if (!current) return;
-    runCommand(current.player, command);
+    runCommand(current, command);
     record(current, liveRef.current);
     setTracked(viewOf(current, view?.error ?? null));
   }
@@ -255,6 +268,8 @@ export function useRide(
     togglePause: () => control('togglePause'),
     skipForward: () => control('skipForward'),
     skipBack: () => control('skipBack'),
+    intensityUp: () => control('intensityUp'),
+    intensityDown: () => control('intensityDown'),
     stop() {
       if (!current) return;
       void finishAndSave(current, setLastSave);

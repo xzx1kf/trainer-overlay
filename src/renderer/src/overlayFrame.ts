@@ -33,6 +33,7 @@ export function buildOverlayFrame(
       lapRemainingSec: ride.snapshot.lapRemainingSec,
       target: ride.snapshot.target,
       mode: ride.mode,
+      intensity: ride.intensity,
     },
   };
 }

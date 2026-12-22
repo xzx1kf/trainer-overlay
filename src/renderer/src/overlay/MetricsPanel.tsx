@@ -6,6 +6,7 @@ import {
   type OverlayLayout,
 } from '../../../core';
 import type { OverlayFrame } from '../../../preload/api';
+import { formatIntensity } from '../rideFormat';
 
 type Ride = NonNullable<OverlayFrame['ride']>;
 
@@ -25,7 +26,11 @@ function targetCell(ride: Ride | null): TargetCell {
     case 'idle':
       return plain(MISSING);
     case 'erg':
-      return plain(String(mode.watts));
+      // Off-plan (#70): the label becomes the intensity, e.g. "97%" over the
+      // watts; "Target 97%" doesn't fit a tile on one line.
+      return ride.intensity === 1
+        ? plain(String(mode.watts))
+        : { label: formatIntensity(ride.intensity, true), value: String(mode.watts) };
     case 'heartRate':
       // "HR ERG ♥130" over the watts it is holding. Without HR the label says
       // so and the value stays just the watts, which fits the narrowest tile.

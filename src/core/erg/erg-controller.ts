@@ -3,8 +3,9 @@
  * {@link WorkoutPlayer}. It turns the player's target changes into
  * `setTargetPower` calls:
  *
- * - power step / ramp → `round(ftp × fraction)` W, sent only when the watt
- *   value changes (the player emits ramp updates at most ~1 Hz)
+ * - power step / ramp → `round(ftp × fraction × intensity)` W, sent only when
+ *   the watt value changes (the player emits ramp updates at most ~1 Hz).
+ *   `intensity` is the rider's in-ride adjustment (#70), 1 = as planned.
  * - heart-rate step → heart-rate ERG (#47): a {@link HeartRateController}
  *   picks the watts to hold heart rate at the target, from the heart rate fed
  *   in with {@link ErgController.updateHeartRate}. A repeat of the last
@@ -58,6 +59,25 @@ export const DEFAULT_HEART_RATE_ERG: HeartRateErgSettings = {
   maxFtpFraction: 0.85,
 };
 
+/** Lowest in-ride intensity (#70), as a multiplier of the workout's power targets. */
+export const INTENSITY_MIN = 0.5;
+/** Highest in-ride intensity. */
+export const INTENSITY_MAX = 1.5;
+/** One click of the intensity controls: 1 %. */
+export const INTENSITY_STEP = 0.01;
+
+/**
+ * `intensity` clamped to {@link INTENSITY_MIN}–{@link INTENSITY_MAX} and
+ * rounded to whole percent, so repeated ±1 % steps don't drift.
+ */
+export function clampIntensity(intensity: number): number {
+  if (!Number.isFinite(intensity)) {
+    throw new RangeError(`Intensity must be a finite number, got ${intensity}`);
+  }
+  const percent = Math.round(intensity * 100);
+  return Math.min(INTENSITY_MAX * 100, Math.max(INTENSITY_MIN * 100, percent)) / 100;
+}
+
 /** Heart-rate ERG re-evaluates the power at most this often. */
 const HEART_RATE_STEP_MS = 1000;
 
@@ -87,6 +107,8 @@ export class ErgController {
   private readonly now: () => number;
   private ftp: number;
   private hrSettings: HeartRateErgSettings;
+  /** In-ride intensity (#70): multiplies power targets. 1 = as planned. */
+  private _intensity = 1;
 
   /** Latest heart rate fed in, and when; `null` bpm = none. */
   private heartRate: { bpm: number | null; atMs: number } = { bpm: null, atMs: -Infinity };
@@ -151,6 +173,34 @@ export class ErgController {
   setFtp(ftp: number): void {
     this.ftp = checkFtp(ftp);
     this.update();
+  }
+
+  /**
+   * The in-ride intensity (#70): power steps and ramps are held at this
+   * multiple of the workout's target. Heart-rate steps, free ride and the
+   * pause power are not affected.
+   */
+  get intensity(): number {
+    return this._intensity;
+  }
+
+  /**
+   * Set the intensity (1 = as planned), clamped to 50–150 % and rounded to
+   * whole percent. The current power target is re-sent straight away.
+   * Returns the intensity now in use.
+   */
+  setIntensity(intensity: number): number {
+    const next = clampIntensity(intensity);
+    if (next !== this._intensity) {
+      this._intensity = next;
+      this.update();
+    }
+    return next;
+  }
+
+  /** Change the intensity by `steps` × 1 % (negative to ease off). Returns the new intensity. */
+  adjustIntensity(steps: number): number {
+    return this.setIntensity(this._intensity + steps * INTENSITY_STEP);
   }
 
   /** Use new heart-rate ERG settings; the power range applies at once. */
@@ -245,7 +295,10 @@ export class ErgController {
       }
       case 'running':
         if (!target) return { kind: 'idle' };
-        if (target.kind === 'power') return { kind: 'erg', watts: toWatts(target, this.ftp)! };
+        if (target.kind === 'power') {
+          const ftpFraction = target.ftpFraction * this._intensity;
+          return { kind: 'erg', watts: toWatts({ kind: 'power', ftpFraction }, this.ftp)! };
+        }
         if (target.kind === 'heartRate' && this.hrControl) {
           return {
             kind: 'heartRate',

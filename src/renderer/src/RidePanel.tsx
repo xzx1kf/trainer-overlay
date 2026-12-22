@@ -1,7 +1,7 @@
 import { formatDuration, summarizeWorkout, type Workout } from '../../core';
 import type { RideCommand } from '../../preload/api';
 import { stepLabel } from './overlayFrame';
-import { describeErg, describeTarget } from './rideFormat';
+import { describeErg, describeTarget, formatIntensity } from './rideFormat';
 import { RideUploadStatus } from './RideUploadStatus';
 import type { RideControls, RideSaveStatus } from './useRide';
 
@@ -36,6 +36,8 @@ const SHORTCUT_LABELS: Record<RideCommand, string> = {
   togglePause: 'pause/resume',
   skipForward: 'next step',
   skipBack: 'previous step',
+  intensityUp: 'intensity +1 %',
+  intensityDown: 'intensity −1 %',
 };
 
 export function RidePanel({
@@ -82,7 +84,7 @@ export function RidePanel({
     );
   }
 
-  const { snapshot, mode, error } = view;
+  const { snapshot, mode, intensity, error } = view;
   const ridden = view.workout;
   const erg = describeErg(mode);
   const label = stepLabel(snapshot, ridden);
@@ -119,6 +121,19 @@ export function RidePanel({
         {active && <button onClick={ride.skipForward}>Skip ⏭</button>}
         <button onClick={ride.stop}>{active ? 'End ride' : 'Close'}</button>
       </div>
+      {active && (
+        <div className="row intensity">
+          <button onClick={ride.intensityDown} title="Lower the power targets by 1 %">
+            −1 %
+          </button>
+          <span className={intensity === 1 ? 'muted' : undefined}>
+            Intensity <strong>{formatIntensity(intensity)}</strong>
+          </span>
+          <button onClick={ride.intensityUp} title="Raise the power targets by 1 %">
+            +1 %
+          </button>
+        </div>
+      )}
       {error && <p className="error">Trainer: {error}</p>}
       {snapshot.state === 'finished' && <RideFileStatus ride={ride} />}
       {active && shortcuts && (

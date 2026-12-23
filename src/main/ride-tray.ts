@@ -58,7 +58,7 @@ export function trayTooltip(status: RideStatus): string {
 }
 
 /**
- * The tray icon, drawn here because the app has no icon file yet: a blue
+ * The tray icon, also the source of build/icon.ico (`npm run icon`): a blue
  * rounded square with three white bars, like a workout's intervals.
  * BGRA pixels, `size` × `size`, for `nativeImage.createFromBitmap`.
  */

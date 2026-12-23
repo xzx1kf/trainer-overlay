@@ -23,6 +23,16 @@ export function formatDuration(sec: number, round: 'down' | 'up' = 'down'): stri
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
+/** A workout's length in words, to the nearest minute: "1 h 9 min", "45 min", "2 h". */
+export function formatLength(sec: number): string {
+  if (!Number.isFinite(sec)) return MISSING;
+  const minutes = Math.max(0, Math.round(sec / 60));
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
+
 /** A whole number, or {@link MISSING} when absent or not a finite number. */
 export function formatInteger(value: number | null | undefined): string {
   return typeof value === 'number' && Number.isFinite(value) ? String(Math.round(value)) : MISSING;

@@ -203,11 +203,7 @@ function registerIpc(
   });
 }
 
-// Matches appId in electron-builder.yml, so Windows groups the installed app's windows
-// with its Start menu shortcut and taskbar pin.
-if (app.isPackaged) app.setAppUserModelId('io.github.xzx1kf.trainer-overlay');
-
-void app.whenReady().then(async () => {
+async function start(): Promise<void> {
   const settings = new SettingsStore(join(app.getPath('userData'), 'settings.json'));
   await settings.load();
   const overlay = new Overlays({
@@ -298,13 +294,28 @@ void app.whenReady().then(async () => {
     overlay.destroy();
     tray?.destroy();
   });
-});
+}
 
-app.on('will-quit', () => {
-  globalShortcut.unregisterAll();
-  keepAwake.release();
-});
+// Matches appId in electron-builder.yml, so Windows groups the installed app's windows
+// with its Start menu shortcut and taskbar pin.
+if (app.isPackaged) app.setAppUserModelId('io.github.xzx1kf.trainer-overlay');
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
+// One copy per user-data folder (#76): a second would share the settings and upload
+// queue, without the global shortcuts. It exits here and the first shows its window.
+if (app.requestSingleInstanceLock()) {
+  // Before the tray exists the app is still starting, and its window is about to show.
+  app.on('second-instance', () => tray?.bringBackMainWindow());
+
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+    keepAwake.release();
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+
+  void app.whenReady().then(start);
+} else {
+  app.quit();
+}

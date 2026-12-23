@@ -10,7 +10,7 @@ Download `trainer-overlay-setup-<version>.exe` from [Releases](../../releases) a
 
 The installer isn't code-signed yet, so Windows SmartScreen may say "Windows protected your PC". If you downloaded it from this repository's Releases page, choose **More info**, then **Run anyway**.
 
-Settings, the intervals.icu key and saved rides are shared with a copy run from source, and uninstalling keeps them. Don't run both copies at the same time.
+Settings, the intervals.icu key and saved rides are shared with a copy run from source, and uninstalling keeps them. Only one copy runs at a time: starting the other brings back the window that is already open.
 
 ## Requirements (to run from source)
 

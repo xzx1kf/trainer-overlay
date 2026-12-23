@@ -1,58 +1,99 @@
+/* The main and Settings windows. (The overlays have their own overlay.css.)
+ *
+ * Colour belongs to effort: power zones on a profile, and warnings. Everything
+ * else is petrol and white, and the one main action is solid white. Barlow is
+ * bundled (main.tsx), so the app looks the same offline.
+ */
 :root {
   color-scheme: dark;
-  font-family: system-ui, 'Segoe UI', sans-serif;
-  background: #111;
-  color: #eee;
+  --ground: #0c2327;
+  --surface: #17383d;
+  --line: #5d7f80;
+  --ink: #eef4f2;
+  --ink-soft: #b4c8c6;
+  --quiet: #4f7073;
+  --warn: #fbbf24;
+  --error: #fca5a5;
+  --condensed: 'Barlow Semi Condensed', Bahnschrift, 'Segoe UI', sans-serif;
+  font-family: Barlow, Bahnschrift, 'Segoe UI', sans-serif;
+  background: var(--ground);
+  color: var(--ink);
 }
 
 body {
   margin: 0;
-  padding: 2rem;
+}
+
+/* Not on :root: the overlays load this file too and size their text from it. */
+:is(.ride-home, .settings-window) {
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+:is(.ride-home, .settings-window) :is(button, input, select) {
+  font: inherit;
+}
+
+:is(.ride-home, .settings-window) :is(input:not([type='checkbox'], [type='range']), select) {
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ground);
+  color: inherit;
+}
+
+:is(.ride-home, .settings-window) :is([type='checkbox'], [type='range']) {
+  accent-color: #fff;
+}
+
+:is(.ride-home, .settings-window) button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+:is(.ride-home, .settings-window) button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+:is(.ride-home, .settings-window) button:disabled {
+  cursor: default;
+}
+
+:is(.ride-home, .settings-window) :is(button, input, select, summary, a):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+:is(.ride-home, .settings-window) button.link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+:is(.ride-home, .settings-window) button.link:hover:not(:disabled) {
+  background: none;
+  text-decoration-thickness: 2px;
+}
+
+:is(.ride-home, .settings-window) a {
+  color: inherit;
 }
 
 .muted {
-  color: #888;
-  font-size: 0.85rem;
+  color: var(--ink-soft);
 }
 
 .error {
-  color: #f87171;
-  font-size: 0.85rem;
-}
-
-.ftp-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.ftp-form p {
-  flex-basis: 100%;
-  margin: 0.25rem 0 0;
-}
-
-.ftp-form input {
-  width: 5rem;
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-}
-
-.ftp-form input[aria-invalid='true'] {
-  outline: 2px solid #f87171;
-}
-
-.steps {
-  border-collapse: collapse;
-}
-
-.steps td {
-  padding: 0.15rem 1rem 0.15rem 0;
-}
-
-.steps .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+  color: var(--error);
 }
 
 .row {
@@ -65,32 +106,83 @@ body {
 
 .row input {
   width: 5rem;
-  font: inherit;
   font-variant-numeric: tabular-nums;
 }
 
-.metrics {
+/* --- main window --------------------------------------------------------- */
+
+.ride-home {
+  min-height: 100vh;
   display: flex;
-  gap: 2rem;
-  margin: 0.5rem 0;
-}
-
-.metrics dt {
-  color: #888;
-  font-size: 0.8rem;
-}
-
-.metrics dd {
-  margin: 0;
-  font-size: 1.5rem;
+  flex-direction: column;
   font-variant-numeric: tabular-nums;
+}
+
+.ride-home :is(h1, p, dl, dd) {
+  margin: 0;
+}
+
+.status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  padding: 6px 24px;
+}
+
+.status-bar button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+}
+
+.status-bar button:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.device-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.device-button .dot {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--ink-soft);
+  border-radius: 50%;
+}
+
+.device-button.busy .dot {
+  border-style: dotted;
+}
+
+.device-button.on .dot {
+  border-color: #fff;
+  background: #fff;
+}
+
+.device-detail {
+  color: var(--ink-soft);
+}
+
+.status-bar .settings-button {
+  margin-left: auto;
+  color: var(--ink-soft);
+}
+
+.ride-home > .error {
+  padding: 0 24px 12px;
 }
 
 .picker {
-  border: 1px solid #444;
+  margin: 0 24px 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  padding: 0.5rem 1rem;
-  max-width: 24rem;
 }
 
 .picker ul {
@@ -103,68 +195,524 @@ body {
   margin-top: 0.25rem;
 }
 
-.ride .erg-off {
-  color: #fbbf24;
-}
-
-.ride .erg-warn {
-  color: #f87171;
-}
-
-.overlay-controls input[type='range'] {
-  width: 10rem;
-}
-
-.preview-graph {
-  display: block;
-  width: 100%;
-  max-width: 640px;
-  height: 90px;
-  margin-bottom: 0.75rem;
-}
+/* Choosing a workout: the selected card is a tab into the stage below. */
 
 .workout-panel {
-  border: 2px dashed transparent;
-  border-radius: 8px;
-  padding: 0 0.75rem 0.5rem;
-  margin: 0 -0.75rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .workout-panel.dragging {
-  border-color: #3b82f6;
-  background: rgba(59, 130, 246, 0.08);
+  outline: 3px dashed #fff;
+  outline-offset: -6px;
 }
 
-.workout-panel .warnings {
-  color: #fbbf24;
-  font-size: 0.85rem;
+.workout-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
 }
 
-.workout-panel .description {
-  max-width: 640px;
+.planned {
+  display: flex;
+  flex-direction: column;
+}
+
+.planned-status {
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding: 0 24px 6px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.ride-home button.workout-card {
+  width: 100%;
+  height: 100%;
+  min-height: 84px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  text-align: left;
+}
+
+.ride-home button.workout-card.selected {
+  background: var(--surface);
+}
+
+.mini-profile {
+  display: block;
+  width: 100%;
+  height: 26px;
+  margin-bottom: 8px;
+  color: var(--quiet);
+}
+
+.card-day {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.card-day,
+.card-name {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-name {
+  font-weight: 500;
+}
+
+.card-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 12px;
+}
+
+/* The stage: the open workout, or the ride. */
+
+.stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.stage .notice {
+  padding: 0 24px 10px;
+}
+
+.workout-panel .stage > .notice:first-child {
+  padding-top: 14px;
+}
+
+.workout-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 32px;
+  padding: 18px 24px 4px;
+}
+
+.workout-head h1,
+.empty h1 {
+  font-family: var(--condensed);
+  font-size: 38px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.totals {
+  display: flex;
+  gap: 22px;
+  font-size: 18px;
+}
+
+.workout-notes {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 0 24px 10px;
+  color: var(--ink-soft);
+}
+
+.workout-notes > div {
+  max-width: 80ch;
+}
+
+.workout-notes .link {
+  flex: none;
+  color: var(--ink);
+}
+
+.description {
   white-space: pre-line;
 }
 
-button.link {
-  background: none;
-  border: none;
-  padding: 0;
-  color: #60a5fa;
-  font: inherit;
-  font-size: 0.85rem;
-  text-decoration: underline;
+.description.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.warnings {
+  margin: 4px 0 0;
+  padding-left: 1.2em;
+  color: var(--warn);
+}
+
+.empty {
+  margin: auto 24px;
+  padding: 24px 0;
+}
+
+.empty p {
+  margin-top: 8px;
+  font-size: 18px;
+  color: var(--ink-soft);
+}
+
+.step-list {
+  flex: 1;
+  margin: 0;
+  padding: 4px 24px 20px;
+  list-style: none;
+  columns: 3 220px;
+  column-gap: 40px;
+}
+
+.step-list li {
+  display: flex;
+  gap: 12px;
+  padding: 5px 0;
+  break-inside: avoid;
+}
+
+.step-list li > :first-child {
+  flex: 1;
+}
+
+.step-list .target {
+  min-width: 6.5em;
+  text-align: right;
+}
+
+/* The profile, edge to edge, with words on the steps they fit on. */
+
+.profile {
+  position: relative;
+  flex: 1;
+  min-height: 130px;
+}
+
+.profile-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.profile-label {
+  position: absolute;
+  bottom: 0;
+  box-sizing: border-box;
+  container-type: size;
+  color: #06181b;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.profile-label:is(.heartRate, .free) {
+  color: #fff;
+  text-shadow:
+    0 0 4px var(--surface),
+    0 0 4px var(--surface),
+    0 0 6px var(--surface);
+}
+
+.profile-label span {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.profile-label .target {
+  top: 8px;
+}
+
+.profile-label .duration {
+  bottom: 8px;
+}
+
+.profile-label .short {
+  display: none;
+}
+
+@container (max-width: 54px) {
+  .profile-label .target {
+    display: none;
+  }
+  .profile-label .target.short {
+    display: block;
+  }
+}
+
+/* Words that need more room than "257 W". */
+@container (max-width: 100px) {
+  .profile-label:is(.powerRamp, .free) .target {
+    display: none;
+  }
+}
+
+@container (max-width: 40px) {
+  .profile-label .duration {
+    display: none;
+  }
+}
+
+@container (max-width: 28px) {
+  .profile-label .target.short {
+    display: none;
+  }
+}
+
+@container (max-height: 52px) {
+  .profile-label .duration {
+    display: none;
+  }
+}
+
+.ftp-tag {
+  position: absolute;
+  right: 24px;
+  padding-bottom: 3px;
+  font-size: 14px;
+  color: var(--ink-soft);
+  text-shadow: 0 0 4px var(--surface);
+}
+
+/* During a ride. */
+
+.ride-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 40px;
+  padding: 16px 24px 12px;
+}
+
+.ride-step {
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.lap-left {
+  font-family: var(--condensed);
+  font-size: 104px;
+  font-weight: 600;
+  line-height: 0.95;
+}
+
+.lap-left.done {
+  font-size: 56px;
+}
+
+.ride-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 32px;
+}
+
+.ride-metrics dt {
+  color: var(--ink-soft);
+}
+
+.ride-metrics dd {
+  font-family: var(--condensed);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.erg-off,
+.erg-warn {
+  color: var(--warn);
+}
+
+/* The bottom bar: the main action, then what goes with it. */
+
+.ride-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 24px 0;
+}
+
+.action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 14px 24px;
+}
+
+.action-bar button {
+  min-height: 56px;
+  padding: 0 18px;
+  font-size: 17px;
+}
+
+.ride-home .action-bar button.primary {
+  min-width: 128px;
+  padding: 0 32px;
+  border: 0;
+  background: #fff;
+  color: var(--ground);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.ride-home .action-bar button.primary:hover:not(:disabled) {
+  background: #d5e2df;
+}
+
+.ride-home .action-bar button.primary:disabled {
+  background: var(--surface);
+  color: var(--ink-soft);
+}
+
+.action-bar .hint {
+  max-width: 56ch;
+  color: var(--ink-soft);
+}
+
+.button-pair {
+  display: flex;
+  gap: 8px;
+}
+
+.intensity {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 17px;
+}
+
+.intensity span {
+  min-width: 118px;
+  text-align: center;
+}
+
+.intensity button {
+  min-height: 54px;
+  width: 52px;
+  border: 0;
+  font-size: 24px;
+}
+
+.action-bar .end {
+  margin-left: auto;
+}
+
+/* Testing aids, folded away. */
+
+.trainer-tools {
+  padding: 0 24px 12px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.trainer-tools summary {
   cursor: pointer;
+}
+
+.metrics {
+  display: flex;
+  gap: 2rem;
+}
+
+.trainer-tools .metrics {
+  margin: 0.5rem 0;
+}
+
+.metrics dd {
+  font-size: 1.5rem;
+}
+
+/* --- Settings window: sections on the left, the section on the right ------ */
+
+.settings-window {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 0 16px 12px;
+}
+
+.settings-window .settings-nav button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px 0 0 6px;
+  text-align: left;
+}
+
+.settings-window .settings-nav button.selected {
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.settings-nav .app-info {
+  margin: auto 0 0 12px;
+  font-size: 14px;
+}
+
+.settings-content {
+  padding: 24px 32px;
+  min-width: 0;
+  background: var(--surface);
+}
+
+.settings-content h1,
+.settings-content > section > h2:first-child {
+  margin-top: 0;
+  font-family: var(--condensed);
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.ftp-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.ftp-form p {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+}
+
+.ftp-form input {
+  width: 5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.ftp-form, .hr-range, .hr-erg) input[aria-invalid='true'] {
+  outline: 2px solid var(--error);
 }
 
 .hr-range .field {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-}
-
-.hr-range input[aria-invalid='true'],
-.hr-erg input[aria-invalid='true'] {
-  outline: 2px solid #f87171;
 }
 
 .hr-range .error,
@@ -177,266 +725,20 @@ button.link {
   width: 4rem;
 }
 
+.overlay-controls input[type='range'] {
+  width: 10rem;
+}
+
 .overlay-controls .overlay-name {
   min-width: 4.5rem;
 }
 
 .intervals .key-input {
   width: 22rem;
-  font: inherit;
 }
 
 .intervals .hint,
 .intervals .error {
   flex-basis: 100%;
   margin: 0.25rem 0 0;
-}
-
-/* --- ride home (#63): status bar, workout cards, Start ------------------- */
-
-.ride-home {
-  max-width: 64rem;
-  margin: 0 auto;
-}
-
-.status-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid #2a2a2a;
-  margin-bottom: 1.25rem;
-}
-
-.device-button {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0 1rem;
-  border-radius: 999px;
-  border: 1px solid #333;
-  background: #1a1a1a;
-  color: #eee;
-  font: inherit;
-  cursor: pointer;
-}
-
-.device-button .dot {
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 50%;
-  box-sizing: border-box;
-  border: 2px solid #9ca3af;
-}
-
-.device-button.on {
-  border-color: #2f4a35;
-  background: #1a241c;
-  color: #bbf7d0;
-}
-
-.device-button.on .dot {
-  background: #4ade80;
-  border-color: #4ade80;
-}
-
-.device-button.busy .dot {
-  border-color: #fbbf24;
-}
-
-.device-button .device-detail {
-  color: #a3a3a3;
-}
-
-.device-button.on .device-detail {
-  color: #86efac;
-}
-
-.device-button:disabled {
-  cursor: default;
-  opacity: 0.7;
-}
-
-.settings-button {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0;
-}
-
-.workout-panel h1 {
-  margin: 0 0 0.75rem;
-  font-size: 1.4rem;
-}
-
-.planned h2 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.workout-cards {
-  list-style: none;
-  margin: 0.25rem 0 0.5rem;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-  gap: 0.75rem;
-}
-
-.workout-card {
-  width: 100%;
-  height: 100%;
-  min-height: 4.5rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.2rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: 10px;
-  border: 1px solid #2a2a2a;
-  background: #181818;
-  color: #eee;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.workout-card:hover {
-  border-color: #444;
-}
-
-.workout-card.selected {
-  border: 2px solid #2563eb;
-  background: #172036;
-}
-
-.workout-card.open-card {
-  border-style: dashed;
-  border-color: #444;
-  background: transparent;
-}
-
-.card-day {
-  font-size: 0.8rem;
-  color: #a3a3a3;
-}
-
-.workout-card.selected .card-day {
-  color: #93c5fd;
-}
-
-.card-name {
-  font-weight: 600;
-}
-
-.card-meta {
-  font-size: 0.8rem;
-  color: #a3a3a3;
-}
-
-.workout-details {
-  margin-top: 1rem;
-  padding: 1rem 1.25rem;
-  border-radius: 12px;
-  background: #161616;
-}
-
-.workout-details h2 {
-  margin-top: 0;
-}
-
-.steps-details summary,
-.trainer-tools summary {
-  cursor: pointer;
-  color: #bbb;
-  margin: 0.5rem 0;
-}
-
-.start-button {
-  padding: 0.8rem 2rem;
-  border-radius: 10px;
-  border: 0;
-  background: #2563eb;
-  color: #fff;
-  font: inherit;
-  font-size: 1.05rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.start-button:disabled {
-  background: #2a2a2a;
-  color: #777;
-  cursor: default;
-}
-
-.trainer-tools {
-  margin-top: 1.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid #2a2a2a;
-}
-
-.app-info {
-  margin-top: 2rem;
-}
-
-/* Settings window: section list on the left, the section on the right. */
-body:has(.settings-window) {
-  padding: 0;
-}
-
-.settings-window {
-  display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr);
-  min-height: 100vh;
-}
-
-.settings-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 1rem 0.5rem;
-  border-right: 1px solid #2a2a2a;
-  background: #151515;
-}
-
-.settings-nav button {
-  text-align: left;
-  padding: 0.6rem 0.75rem;
-  border: 0;
-  border-radius: 0.5rem;
-  background: transparent;
-  color: #ccc;
-  font: inherit;
-  cursor: pointer;
-}
-
-.settings-nav button:hover {
-  background: #1d1d1d;
-}
-
-.settings-nav button.selected {
-  background: #1f2937;
-  color: #fff;
-  font-weight: 600;
-}
-
-.settings-content {
-  padding: 1.5rem 2rem;
-  min-width: 0;
-}
-
-.settings-content h1,
-.settings-content > section > h2:first-child {
-  margin-top: 0;
-  font-size: 1.4rem;
-}
-
-.settings-content .ftp-form {
-  margin-bottom: 0.75rem;
 }

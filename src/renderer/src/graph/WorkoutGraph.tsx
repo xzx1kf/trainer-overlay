@@ -21,8 +21,8 @@ export const ZONE_COLOURS: Record<PowerZone, string> = {
   5: '#f97316',
   6: '#ef4444',
 };
-const HR_COLOUR = '#c084fc';
-const FREE_COLOUR = '#9ca3af';
+export const HR_COLOUR = '#c084fc';
+export const FREE_COLOUR = '#9ca3af';
 const TRACE_COLOUR = '#ffffff';
 /** Bright red, drawn over a dark outline so it stays distinct from the red Z6 blocks. */
 const HR_LINE_COLOUR = '#ff2d55';
@@ -74,6 +74,8 @@ export interface WorkoutGraphProps {
   lines?: OverlayThemeSpec['graph'];
   /** In-ride intensity (#70): power from `fromSec` on is drawn scaled. */
   adjust?: ProfileIntensity;
+  /** Paint the blocks fully opaque, for text on top of them (main window). */
+  solid?: boolean;
   className?: string;
 }
 
@@ -93,6 +95,7 @@ export function WorkoutGraph({
   traceVersion = 0,
   lines = OVERLAY_THEME_SPECS.classic.graph,
   adjust,
+  solid = false,
   className,
 }: WorkoutGraphProps) {
   // Primitives, so a new `adjust` object with the same values doesn't repaint.
@@ -124,9 +127,9 @@ export function WorkoutGraph({
     const ctx = off.getContext('2d');
     if (!ctx) return null;
     ctx.scale(dpr, dpr);
-    paintProfile(ctx, workout, width, height, { intensity, fromSec });
+    paintProfile(ctx, workout, width, height, { intensity, fromSec }, solid ? 1 : 0.85);
     return off;
-  }, [workout, size, intensity, fromSec]);
+  }, [workout, size, intensity, fromSec, solid]);
 
   // Compose: profile, trace, cursor.
   useEffect(() => {
@@ -206,6 +209,7 @@ function paintProfile(
   width: number,
   height: number,
   adjust: ProfileIntensity,
+  blockAlpha: number,
 ) {
   const scale = graphScale(workout, { width, height }, adjust);
   const bottom = height;
@@ -221,7 +225,7 @@ function paintProfile(
 
     if (block.kind === 'power') {
       ctx.fillStyle = ZONE_COLOURS[block.zone];
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = blockAlpha;
       ctx.beginPath();
       ctx.moveTo(left, bottom);
       ctx.lineTo(left, scale.y(block.from));

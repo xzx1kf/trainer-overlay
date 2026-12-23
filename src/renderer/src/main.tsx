@@ -4,6 +4,11 @@ import { isOverlayPanel } from '../../core';
 import { App } from './App';
 import { Overlay } from './overlay/Overlay';
 import { SettingsApp } from './SettingsApp';
+import '@fontsource/barlow/latin-400.css';
+import '@fontsource/barlow/latin-500.css';
+import '@fontsource/barlow/latin-600.css';
+import '@fontsource/barlow-semi-condensed/latin-500.css';
+import '@fontsource/barlow-semi-condensed/latin-600.css';
 import './styles.css';
 
 const root = document.getElementById('root');

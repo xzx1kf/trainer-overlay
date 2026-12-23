@@ -1,52 +1,70 @@
-import { WorkoutGraph } from './graph/WorkoutGraph';
-import { toWatts, totalDuration, type Target, type Workout } from '../../core';
+import { useState } from 'react';
+import { formatLength, profileLabels, summarizeWorkout, type Workout } from '../../core';
+import { ProfileGraph } from './ProfileGraph';
 
-function formatDuration(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = Math.round(sec % 60);
-  return s === 0 ? `${m} min` : `${m}:${String(s).padStart(2, '0')}`;
-}
-
-/** The target as the rider sees it: watts at the current FTP where it has any. */
-function describeTarget(target: Target, ftp: number): string {
-  switch (target.kind) {
-    case 'power':
-      return `${toWatts(target, ftp)} W (${Math.round(target.ftpFraction * 100)} %)`;
-    case 'powerRamp': {
-      const from = toWatts({ kind: 'power', ftpFraction: target.from }, ftp);
-      const to = toWatts({ kind: 'power', ftpFraction: target.to }, ftp);
-      return `${from} → ${to} W`;
-    }
-    case 'heartRate':
-      return 'bpm' in target
-        ? `${target.bpm} bpm`
-        : `${Math.round(target.lthrFraction * 100)} % LTHR`;
-    case 'free':
-      return 'Free ride';
-  }
-}
-
-export function WorkoutPreview({ workout, ftp }: { workout: Workout; ftp: number }) {
+/** The open workout: name, totals and its profile, or the steps as a list. */
+export function WorkoutPreview({
+  workout,
+  ftp,
+  warnings,
+}: {
+  workout: Workout;
+  ftp: number;
+  /** What the file had that can't be ridden as written. */
+  warnings: string[];
+}) {
+  const [listing, setListing] = useState(false);
+  const s = summarizeWorkout(workout);
+  const unestimated = s.heartRateSec + s.freeSec;
   return (
-    <section>
-      <h2>
-        {workout.name} <span className="muted">· {formatDuration(totalDuration(workout))}</span>
-      </h2>
-      <WorkoutGraph className="preview-graph" workout={workout} ftp={ftp} />
-      <details className="steps-details">
-        <summary>Steps ({workout.steps.length})</summary>
-        <table className="steps">
-          <tbody>
-            {workout.steps.map((step, i) => (
-              <tr key={i}>
-                <td>{step.label ?? `Step ${i + 1}`}</td>
-                <td className="num">{formatDuration(step.durationSec)}</td>
-                <td className="num">{describeTarget(step.target, ftp)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
-    </section>
+    <>
+      <div className="workout-head">
+        <h1>{workout.name}</h1>
+        <p className="totals">
+          <span>{formatLength(s.totalSec)}</span>
+          {s.intensityFactor !== undefined && s.tss !== undefined && (
+            <>
+              <span>IF {s.intensityFactor.toFixed(2)}</span>
+              <span>TSS {Math.round(s.tss)}</span>
+            </>
+          )}
+        </p>
+      </div>
+      <div className="workout-notes">
+        <div>
+          {workout.description && (
+            <p className={listing ? 'description' : 'description clamped'}>{workout.description}</p>
+          )}
+          {s.tss !== undefined && unestimated > 0 && (
+            <p>
+              IF and TSS leave out {formatLength(unestimated)} of heart-rate and free-ride steps.
+            </p>
+          )}
+          {warnings.length > 0 && (
+            <ul className="warnings">
+              {warnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <button className="link" aria-expanded={listing} onClick={() => setListing(!listing)}>
+          {listing ? 'Show the profile' : `List all ${s.stepCount} steps`}
+        </button>
+      </div>
+      {listing ? (
+        <ol className="step-list">
+          {profileLabels(workout, ftp).map((l) => (
+            <li key={l.startSec}>
+              <span>{l.name}</span>
+              <span className="muted">{l.duration}</span>
+              <span className="target">{l.target}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <ProfileGraph workout={workout} ftp={ftp} />
+      )}
+    </>
   );
 }

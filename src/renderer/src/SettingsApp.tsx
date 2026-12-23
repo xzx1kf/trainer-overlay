@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Settings } from '../../core';
+import type { AppInfo } from '../../preload/api';
 import { FtpForm, WeightForm } from './FtpForm';
 import { HeartRateErgForm } from './HeartRateErgForm';
 import { HeartRateRangeForm } from './HeartRateRangeForm';
@@ -22,9 +23,11 @@ const SECTION_TITLES: Record<Section, string> = {
 export function SettingsApp() {
   const settings = useSettings();
   const [section, setSection] = useState<Section>('rider');
+  const [info, setInfo] = useState<AppInfo | null>(null);
 
   useEffect(() => {
     document.title = 'Settings';
+    void window.api.getAppInfo().then(setInfo);
   }, []);
 
   return (
@@ -40,6 +43,14 @@ export function SettingsApp() {
             {SECTION_TITLES[s]}
           </button>
         ))}
+        {info && (
+          <p
+            className="muted app-info"
+            title={`Electron ${info.electron}, Chrome ${info.chrome}, Node ${info.node}`}
+          >
+            Version {info.version}
+          </p>
+        )}
       </nav>
       <main className="settings-content">
         {settings && <SectionContent section={section} settings={settings} />}

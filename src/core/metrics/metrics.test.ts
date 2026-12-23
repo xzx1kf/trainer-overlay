@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { formatDuration, formatInteger, MISSING } from './format';
+import { formatDuration, formatInteger, formatLength, MISSING } from './format';
 import { RollingAverage } from './rolling-average';
+
+describe('formatLength', () => {
+  it.each([
+    [2700, '45 min'],
+    [4140, '1 h 9 min'],
+    [7200, '2 h'],
+    [3599, '1 h'],
+    [0, '0 min'],
+    [NaN, MISSING],
+  ])('%s s is "%s"', (sec, text) => {
+    expect(formatLength(sec)).toBe(text);
+  });
+});
 
 describe('formatDuration', () => {
   it.each([

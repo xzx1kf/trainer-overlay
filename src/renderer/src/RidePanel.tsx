@@ -1,153 +1,161 @@
-import { formatDuration, summarizeWorkout, type Workout } from '../../core';
+import { useEffect, useState } from 'react';
+import {
+  formatDuration,
+  formatInteger,
+  profileLabels,
+  TimelineTrace,
+  type LiveData,
+} from '../../core';
 import type { RideCommand } from '../../preload/api';
 import { stepLabel } from './overlayFrame';
+import { ProfileGraph } from './ProfileGraph';
 import { describeErg, describeTarget, formatIntensity } from './rideFormat';
-import { RideUploadStatus } from './RideUploadStatus';
-import type { RideControls, RideSaveStatus } from './useRide';
+import { RideFileStatus } from './RideFileStatus';
+import type { RideControls, RideView } from './useRide';
 
-/** Where the last ride's .fit file went, with ways to get at it. */
-function RideFileStatus({ ride }: { ride: RideControls }) {
-  const save: RideSaveStatus | null = ride.lastSave;
-  if (!save) return null;
-  switch (save.status) {
-    case 'saving':
-      return <p className="muted">Saving the ride…</p>;
-    case 'empty':
-      return <p className="muted">Nothing was recorded, so no file was saved.</p>;
-    case 'failed':
-      return <p className="error">Could not save the ride: {save.error}</p>;
-    case 'saved':
-      return (
-        <>
-          <div className="row ride-file">
-            <span className="muted">
-              Saved <strong>{save.file.fileName}</strong>
-            </span>
-            <button onClick={ride.exportLast}>Export .fit…</button>
-            <button onClick={ride.showLastInFolder}>Show in folder</button>
-          </div>
-          <RideUploadStatus path={save.file.path} />
-        </>
-      );
-  }
+/** "151 W", or an en dash with no reading. */
+function withUnit(value: number | undefined, unit: string): string {
+  return value === undefined ? '–' : `${formatInteger(value)} ${unit}`;
 }
 
-const SHORTCUT_LABELS: Record<RideCommand, string> = {
-  togglePause: 'pause/resume',
-  skipForward: 'next step',
-  skipBack: 'previous step',
-  intensityUp: 'intensity +1 %',
-  intensityDown: 'intensity −1 %',
-};
+/** The target now: watts while ERG holds them, else the step's own target. */
+function targetText({ mode, snapshot }: RideView): string {
+  return mode.kind === 'erg' ? `${mode.watts} W` : describeTarget(snapshot.target);
+}
 
+/**
+ * The main window during a ride, for whoever brings it back from the video
+ * (or rides without the overlays): time left, live numbers, the profile and
+ * the controls. Mount one per ride, so each starts with an empty trace.
+ */
 export function RidePanel({
   ride,
-  workout,
-  connected,
-  heartRateConnected,
-  onStart,
+  view,
+  live,
+  ftp,
   shortcuts,
 }: {
   ride: RideControls;
-  /** The workout that Start would ride; `null` when none is open. */
-  workout: Workout | null;
-  connected: boolean;
-  /** A heart-rate strap is connected (heart-rate steps need one). */
-  heartRateConnected: boolean;
-  /** Start riding `workout`. */
-  onStart: (workout: Workout) => void;
+  view: RideView;
+  live: LiveData | null;
+  ftp: number;
   shortcuts: Record<RideCommand, string | null> | null;
 }) {
-  const view = ride.view;
+  const { snapshot, mode, intensity, error, workout } = view;
+  const { state, positionSec } = snapshot;
+  const active = state === 'running' || state === 'paused';
 
-  if (!view) {
-    const needsStrap =
-      workout !== null && !heartRateConnected && summarizeWorkout(workout).heartRateSec > 0;
-    return (
-      <div className="ride">
-        <button
-          className="start-button"
-          onClick={() => workout && onStart(workout)}
-          disabled={!connected || !workout}
-        >
-          Start ride
-        </button>
-        {!workout && <p className="muted">Pick a workout above first.</p>}
-        {workout && !connected && <p className="muted">Connect the trainer first.</p>}
-        {needsStrap && (
-          <p className="muted">
-            This workout has heart-rate steps: connect the HR strap to ride them on heart rate.
-          </p>
-        )}
-        <RideFileStatus ride={ride} />
-      </div>
-    );
-  }
+  const [trace] = useState(() => new TimelineTrace());
+  const powerW = live?.powerW;
+  useEffect(() => {
+    if (state === 'running' && powerW !== undefined) trace.add(positionSec, powerW);
+  }, [trace, state, positionSec, powerW]);
 
-  const { snapshot, mode, intensity, error } = view;
-  const ridden = view.workout;
   const erg = describeErg(mode);
-  const label = stepLabel(snapshot, ridden);
-  const active = snapshot.state === 'running' || snapshot.state === 'paused';
+  const next = profileLabels(workout, ftp, { intensity, fromSec: Math.floor(positionSec) }).find(
+    (l) => l.startSec > positionSec,
+  );
+
+  /** A tooltip with the shortcut, which also works over a fullscreen video. */
+  const tip = (text: string, command: RideCommand) => {
+    const keys = shortcuts?.[command]?.replace('Control', 'Ctrl');
+    return keys ? `${text} (${keys})` : text;
+  };
+
+  const metrics = [
+    ['Target', targetText(view)],
+    ['Power', withUnit(powerW, 'W')],
+    ['Heart rate', withUnit(live?.heartRateBpm, 'bpm')],
+    ['Elapsed', formatDuration(snapshot.elapsedSec)],
+  ] as const;
 
   return (
-    <div className="ride">
-      <p>
-        <strong>{ridden.name}</strong> · {snapshot.state}
-        {label && <> · {label}</>}
-      </p>
-      <dl className="metrics">
-        <div>
-          <dt>Lap left</dt>
-          <dd>{formatDuration(snapshot.lapRemainingSec, 'up')}</dd>
+    <>
+      <section className="stage">
+        <div className="ride-head">
+          <div>
+            <h1 className="ride-step">
+              {active ? (stepLabel(snapshot, workout) ?? workout.name) : workout.name}
+              {state === 'paused' && ', paused'}
+            </h1>
+            <div className={active ? 'lap-left' : 'lap-left done'}>
+              {active ? formatDuration(snapshot.lapRemainingSec, 'up') : 'Finished'}
+            </div>
+            {active && (
+              <p className="muted">
+                {!next
+                  ? 'Last step'
+                  : next.kind === 'free'
+                    ? `Then ${next.duration} free ride`
+                    : `Then ${next.duration} at ${next.target}`}
+              </p>
+            )}
+          </div>
+          <dl className="ride-metrics">
+            {metrics.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        <div>
-          <dt>Elapsed</dt>
-          <dd>{formatDuration(snapshot.elapsedSec)}</dd>
-        </div>
-        <div>
-          <dt>Target</dt>
-          <dd>{describeTarget(snapshot.target)}</dd>
-        </div>
-        <div>
-          <dt>Trainer</dt>
-          <dd className={erg.warn ? 'erg-warn' : erg.off ? 'erg-off' : undefined}>{erg.text}</dd>
-        </div>
-      </dl>
-      <div className="row">
-        {snapshot.state === 'running' && <button onClick={ride.pause}>Pause</button>}
-        {snapshot.state === 'paused' && <button onClick={ride.resume}>Resume</button>}
-        {active && <button onClick={ride.skipBack}>⏮ Back</button>}
-        {active && <button onClick={ride.skipForward}>Skip ⏭</button>}
-        <button onClick={ride.stop}>{active ? 'End ride' : 'Close'}</button>
-      </div>
-      {active && (
-        <div className="row intensity">
-          <button onClick={ride.intensityDown} title="Lower the power targets by 1 %">
-            −1 %
+        {active && (erg.off || erg.warn || mode.kind === 'heartRate') && (
+          <p className={erg.warn ? 'notice erg-warn' : erg.off ? 'notice erg-off' : 'notice'}>
+            {erg.text}
+          </p>
+        )}
+        {error && <p className="notice error">Trainer: {error}</p>}
+        <ProfileGraph workout={workout} ftp={ftp} ride={{ positionSec, intensity, trace }} />
+      </section>
+
+      {state === 'finished' && <RideFileStatus ride={ride} />}
+      <footer className="action-bar">
+        {active ? (
+          <>
+            <button
+              className="primary"
+              onClick={ride.togglePause}
+              title={tip(state === 'paused' ? 'Resume' : 'Pause', 'togglePause')}
+            >
+              {state === 'paused' ? 'Resume' : 'Pause'}
+            </button>
+            <div className="button-pair">
+              <button onClick={ride.skipBack} title={tip('Previous step', 'skipBack')}>
+                Back
+              </button>
+              <button onClick={ride.skipForward} title={tip('Next step', 'skipForward')}>
+                Skip
+              </button>
+            </div>
+            <div className="intensity" role="group" aria-label="Intensity">
+              <button
+                onClick={ride.intensityDown}
+                aria-label="Lower the power targets by 1 %"
+                title={tip('Lower the power targets by 1 %', 'intensityDown')}
+              >
+                −
+              </button>
+              <span>Intensity {formatIntensity(intensity)}</span>
+              <button
+                onClick={ride.intensityUp}
+                aria-label="Raise the power targets by 1 %"
+                title={tip('Raise the power targets by 1 %', 'intensityUp')}
+              >
+                +
+              </button>
+            </div>
+            <button className="link end" onClick={ride.stop}>
+              End ride
+            </button>
+          </>
+        ) : (
+          <button className="primary" onClick={ride.stop}>
+            Close
           </button>
-          <span className={intensity === 1 ? 'muted' : undefined}>
-            Intensity <strong>{formatIntensity(intensity)}</strong>
-          </span>
-          <button onClick={ride.intensityUp} title="Raise the power targets by 1 %">
-            +1 %
-          </button>
-        </div>
-      )}
-      {error && <p className="error">Trainer: {error}</p>}
-      {snapshot.state === 'finished' && <RideFileStatus ride={ride} />}
-      {active && shortcuts && (
-        <p className="muted">
-          Shortcuts (work over a fullscreen video):{' '}
-          {(Object.keys(SHORTCUT_LABELS) as RideCommand[])
-            .filter((command) => shortcuts[command])
-            .map(
-              (command) =>
-                `${shortcuts[command]!.replace('Control', 'Ctrl')} ${SHORTCUT_LABELS[command]}`,
-            )
-            .join(' · ')}
-        </p>
-      )}
-    </div>
+        )}
+      </footer>
+    </>
   );
 }

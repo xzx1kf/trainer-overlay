@@ -76,6 +76,12 @@ export class RideTray {
     this.tray.setToolTip(trayTooltip(this.status));
   }
 
+  /** The user asked for the main window: show it, and don't restore it again at ride end. */
+  bringBackMainWindow(): void {
+    this.minimizedForRide = false;
+    this.showMainWindow();
+  }
+
   destroy(): void {
     if (!this.tray.isDestroyed()) this.tray.destroy();
   }
@@ -91,9 +97,7 @@ export class RideTray {
   private run(id: TrayItemId): void {
     switch (id) {
       case 'show':
-        // Brought back by hand: don't restore it again when the ride ends.
-        this.minimizedForRide = false;
-        this.showMainWindow();
+        this.bringBackMainWindow();
         break;
       case 'pause':
       case 'resume':

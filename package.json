@@ -1,6 +1,6 @@
 {
   "name": "trainer-overlay",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Windows indoor-cycling app: BLE smart trainer, ERG workouts, always-on-top overlay.",
   "license": "UNLICENSED",
@@ -20,7 +20,9 @@
     "typecheck": "tsc -b",
     "test": "node scripts/vitest.mjs run --passWithNoTests",
     "test:watch": "node scripts/vitest.mjs",
-    "check": "npm run lint && npm run format:check && npm run typecheck && npm test"
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm test",
+    "icon": "node scripts/make-icon.mjs",
+    "dist": "npm run build && electron-builder --win --publish never"
   },
   "repository": {
     "type": "git",
@@ -37,6 +39,7 @@
     "@types/web-bluetooth": "^0.0.22",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
@@ -52,5 +55,6 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
-  "main": "./out/main/index.js"
+  "main": "./out/main/index.js",
+  "author": "xzx1kf"
 }

@@ -38,6 +38,7 @@ npm test              # vitest run
 npm run test:watch
 npm run dev           # run the app with hot reload
 npm run build         # production build into out/
+npm run dist          # Windows installer into release/ (electron-builder.yml)
 ```
 
 ## Architecture (target layout)
@@ -61,6 +62,8 @@ Rules:
 - Electron security defaults: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, explicit IPC channels.
 - The preload/renderer contract lives in `src/preload/api.ts` (channel names + `TrainerOverlayApi`); the renderer reaches main only via `window.api`. The sandboxed preload is built as CommonJS (`out/preload/index.cjs`).
 - Typecheck is split: `tsconfig.node.json` (main, preload, core, tests; Node types, no DOM) and `tsconfig.web.json` (renderer, core; DOM, no Node). `src/core` must compile under both, and ESLint blocks Electron/Node/React imports there.
+- The app name `trainer-overlay` (`name` in `package.json`, `productName` in `electron-builder.yml`) decides the `%APPDATA%` folder. Changing it loses the user's settings and intervals.icu key.
+- Releases: pushing a `v*` tag runs `.github/workflows/release.yml`, which publishes the installer. The maintainer pushes tags.
 
 ## Domain conventions
 

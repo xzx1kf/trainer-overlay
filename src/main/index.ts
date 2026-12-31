@@ -296,6 +296,10 @@ async function start(): Promise<void> {
   });
 }
 
+// Matches appId in electron-builder.yml, so Windows groups the installed app's windows
+// with its Start menu shortcut and taskbar pin.
+if (app.isPackaged) app.setAppUserModelId('io.github.xzx1kf.trainer-overlay');
+
 // One copy per user-data folder (#76): a second would share the settings and upload
 // queue, without the global shortcuts. It exits here and the first shows its window.
 if (app.requestSingleInstanceLock()) {
